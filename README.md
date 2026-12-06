@@ -1,8 +1,30 @@
 # RITMA
 
+[![CI](https://github.com/aldxynnn/Ritma/actions/workflows/ci.yml/badge.svg)](https://github.com/aldxynnn/Ritma/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat&logo=vercel)](https://ritma-pi.vercel.app)
+[![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?style=flat&logo=flutter)](https://flutter.dev)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-3FCF8E?style=flat&logo=supabase)](https://supabase.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **One platform. Every fitness business.**
 
 RITMA is a unified, multi-tenant fitness business management platform built with **Flutter**, **Dart**, and **Supabase (PostgreSQL + RLS)** supporting traditional gyms, boutique fitness studios (Pilates, Yoga, Cycling, Dance), CrossFit/functional facilities, personal training businesses, and multi-branch fitness organizations.
+
+**Live Demo:** [https://ritma-pi.vercel.app](https://ritma-pi.vercel.app) — Explore the live multi-role showcase (see [DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for demo accounts and a 5-minute walkthrough).
+
+---
+
+## Product Screenshots
+
+| Operations Dashboard (Desktop) | Studio Schedule & Live Roster (Desktop) |
+|---|---|
+| ![RITMA Operations Dashboard](docs/screenshots/ritma-ops-dashboard.png) | ![RITMA Studio Schedule](docs/screenshots/ritma-ops-schedule.png) |
+| *Org-wide & branch-scoped KPIs, recent facility check-ins, and live class occupancy.* | *Boutique class schedule, capacity progress, waitlist status, and live roster controls.* |
+
+| Member Entitlements & Credit Ledger (Desktop) | Member Digital Access Pass & QR (Mobile) |
+|---|---|
+| ![RITMA Member Entitlements & Credit Ledger](docs/screenshots/ritma-ops-members-ledger.png) | ![RITMA Member Digital Access Pass](docs/screenshots/ritma-member-qr-mobile.png) |
+| *Separated facility access, class/PT credit balances, subscriptions, and append-only ledger.* | *Rotating 60-second signed QR facility pass, live credit balances, and member navigation.* |
 
 ---
 
@@ -36,6 +58,8 @@ RITMA/
 │   ├── TEST_STRATEGY.md
 │   ├── ROADMAP.md
 │   ├── DEPLOYMENT.md
+│   ├── DEMO_GUIDE.md
+│   ├── screenshots/                # Product screenshots for documentation
 │   └── ADR/
 │       └── 0001-initial-architecture.md
 ├── env/
@@ -110,6 +134,7 @@ flutter test
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Environments, secrets, CI/CD blueprint, release discipline |
 | [ADR-0001](docs/ADR/0001-initial-architecture.md) | Foundational architecture decisions and trade-offs |
 | [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | Milestone completion & verification ledger |
+| [DEMO_GUIDE.md](docs/DEMO_GUIDE.md) | Live Vercel demo accounts & 5-minute presenter walkthrough |
 | [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | External blockers & host tooling notes |
 
 ---
