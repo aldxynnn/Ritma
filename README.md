@@ -1,95 +1,98 @@
 # RITMA
 
-Gym and studio management — memberships, QR check-in, class booking, and credits.
+Multi-tenant gym and fitness studio management platform — memberships, QR facility access, class booking, and credit ledgers.
 
 [![CI](https://github.com/aldxynnn/Ritma/actions/workflows/ci.yml/badge.svg)](https://github.com/aldxynnn/Ritma/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-3FCF8E?logo=supabase)
 
-**Links:** [Live Web Demo](https://ritma-pi.vercel.app) · [Demo Accounts & Walkthrough](docs/DEMO_GUIDE.md)
+**Live Web Demo:** [ritma-pi.vercel.app](https://ritma-pi.vercel.app) · **Demo Accounts & Walkthrough:** [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
 
 ---
 
-**What:** A gym and studio management app: memberships, QR check-in, class booking, and class/PT credits.
+## Overview & Key Engineering Decisions
 
-**Why:** Small gyms and studios often track memberships, class schedules, and remaining session credits in spreadsheets or paper books, which leads to overbooking and hard-to-trace credit balances.
+Small gyms and boutique studios (Pilates, Yoga, CrossFit, personal training) frequently track memberships, class capacity, and remaining session credits in spreadsheets or paper logs, making overbooking and credit discrepancies hard to prevent.
 
-**Key decisions**
-- **Row Level Security per gym** — each gym's data is isolated in PostgreSQL via RLS policies, even when a single user holds roles in multiple branches or organizations.
-- **Capacity locking when booking** — class booking RPCs lock capacity (`SELECT ... FOR UPDATE`) so a class can't be overbooked when multiple members book at once.
-- **Append-only credit ledger** — class and personal-training credits are never edited in place, only recorded as `grant`, `consume`, `refund`, `expire`, or `adjustment` entries so every balance has a full history.
-- **Flutter** — one codebase targeting Android, iOS, and Web.
+RITMA organizes gym operations into four separated domain engines backed by **Flutter (Riverpod + GoRouter)** and **Supabase (PostgreSQL + RLS)**:
 
-**What I learned**
-- Designing an append-only ledger instead of storing a single mutable "balance" number.
-- Multi-tenant data isolation with PostgreSQL Row Level Security.
-
-**How I built this:** AI-assisted development. I owned the data model, security rules, and testing.
+- **Per-organization PostgreSQL Row Level Security:** A single user can hold different roles across multiple gyms and branches, with tenant isolation enforced server-side in PostgreSQL RLS policies and transactional RPCs.
+- **Atomic capacity locking on class booking:** Class booking RPCs lock session capacity (`SELECT ... FOR UPDATE`) to prevent overbooking under concurrent requests, paired with FIFO waitlists.
+- **Append-only credit ledger:** Class and PT credits are never mutated in place — every change is recorded as an immutable `grant`, `consume`, `refund`, `expire`, or `adjustment` entry so balances are always auditable.
+- **Short-lived rotating QR passes:** Member facility passes rotate every 60 seconds with cryptographic signatures, branch eligibility checks, and double-scan cooldowns.
 
 ---
 
-## Screenshots
+## Product Screenshots
 
-| Operations Dashboard (Desktop) | Studio Schedule & Live Roster |
+| Operations Dashboard (Desktop) | Studio Schedule & Live Roster (Desktop) |
 | :---: | :---: |
 | ![RITMA Operations Dashboard](docs/screenshots/ritma-ops-dashboard.png) | ![RITMA Studio Schedule](docs/screenshots/ritma-ops-schedule.png) |
 
-| Member Entitlements & Credit Ledger | Member QR Check-In Pass (Mobile) |
+| Member Entitlements & Credit Ledger (Desktop) | Member Digital QR Pass (Mobile) |
 | :---: | :---: |
 | ![RITMA Member Credit Ledger](docs/screenshots/ritma-ops-members-ledger.png) | ![RITMA Member QR Pass](docs/screenshots/ritma-member-qr-mobile.png) |
 
 ---
 
-## Core Features
+## Core Engines
 
-- **Memberships & packages:** Manage plans, subscription lifecycles, and active facility access rights.
-- **Rotating QR check-in:** Short-lived signed 60-second QR passes with branch eligibility checks, double-scan cooldowns, and visit logs.
-- **Class booking with waitlist:** Class templates, scheduled sessions, atomic capacity locking, FIFO waitlists, and attendance rosters.
-- **Append-only credit ledger:** Tracks class and personal-training credits (`grant`, `consume`, `refund`, `expire`, `adjustment`).
-- **Per-gym data isolation:** Multi-organization, multi-branch RBAC enforced server-side with PostgreSQL RLS and transactional RPCs.
-- **Staff vs. member views:** Separate `/ops/*` operations shell and `/member/*` member shell sharing one Material 3 UI.
-
----
-
-## Architecture
-
-RITMA separates domain logic into four engines — **Membership & Entitlement**, **Facility Access**, **Booking**, and **Credit Ledger** — backed by Supabase PostgreSQL migrations (`000100`–`000500`), RLS policies, and SQL RPCs, consumed by a Flutter client using Riverpod and GoRouter.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ERD.md](docs/ERD.md), and [docs/ADR/0001-initial-architecture.md](docs/ADR/0001-initial-architecture.md) for diagrams and design trade-offs.
+1. **Membership & Entitlement Engine:** Commercial packages, subscription lifecycles, and explicit facility access rights.
+2. **Facility Access Engine:** Rotating 60-second signed QR passes, branch eligibility validation, double-scan cooldowns, and visit logs.
+3. **Booking Engine:** Class templates, scheduled sessions, `FOR UPDATE` capacity locking, FIFO waitlists, and attendance rosters.
+4. **Credit Ledger:** Append-only accounting for class and personal-training session credits.
+5. **Dual Role-Isolated Shells:** Separate **Member** (`/member/*`) and **Operations** (`/ops/*`) experiences sharing one Material 3 Flutter codebase for Android, iOS, and Web.
 
 ---
 
-## Tech Stack
+## Project Structure
 
-- **Client:** Flutter 3.47+, Dart 3.13+, Riverpod, GoRouter, Freezed, Material 3
-- **Backend & Data:** Supabase (PostgreSQL, Auth, Row Level Security, SQL RPCs)
-- **Testing & CI:** Flutter unit/widget/integration tests, PostgreSQL RLS/concurrency SQL tests, GitHub Actions, Vercel
+```text
+RITMA/
+├── docs/                           # Architecture, DB, ERD, Security, Permissions & Demo specs
+│   ├── ADR/0001-initial-architecture.md
+│   ├── screenshots/                # Desktop & mobile screenshots
+│   ├── DEMO_GUIDE.md               # Live demo accounts & walkthrough
+│   └── VERIFICATION.md             # Toolchain, SQL security tests & release build verification
+├── env/dev.example.json            # Compile-time environment template (--dart-define-from-file)
+├── lib/
+│   ├── main.dart
+│   ├── app/                        # Composition root, bootstrap & role-aware GoRouter
+│   ├── core/                       # Config, networking, error models (Freezed), theme & shared widgets
+│   └── features/
+│       ├── auth/                   # Auth flows, profile & multi-role workspace switcher
+│       └── shells/                 # MemberShell (/member/*) and OpsShell (/ops/*)
+├── supabase/
+│   ├── config.toml                 # Supabase CLI configuration
+│   ├── migrations/                 # Sequential PostgreSQL migrations (000100..000500)
+│   ├── seed.sql                    # Local development seed
+│   └── tests/                      # PostgreSQL RLS isolation, ledger immutability & concurrency tests
+└── test/                           # Flutter unit, widget & backend integration tests
+```
 
 ---
 
-## Getting Started
+## Local Setup & Commands
 
-Prerequisites: Flutter 3.47+ (Dart 3.13+), Android SDK / Xcode (for mobile) or Chrome (for Web).
+Prerequisites: **Flutter 3.47+** (**Dart 3.13+**), Android SDK / Xcode (for mobile), or Chrome (for Web).
 
 ```bash
 git clone https://github.com/aldxynnn/Ritma.git
 cd Ritma
-cp env/dev.example.json env/dev.json   # add your local or remote Supabase URL & publishable key
+cp env/dev.example.json env/dev.json   # add your Supabase Project URL & publishable key
 flutter pub get
 dart run build_runner build
 flutter run --dart-define-from-file=env/dev.json
 ```
 
-To preview the UI locally without Supabase credentials (demo sandbox mode):
+To preview the UI locally without live Supabase credentials (demo sandbox mode):
 
 ```bash
 flutter run --dart-define=ENABLE_DEMO_MODE=true
 ```
 
----
-
-## Testing
+### Testing & Static Analysis
 
 ```bash
 dart format --output=none --set-exit-if-changed .
@@ -97,15 +100,16 @@ flutter analyze
 flutter test
 ```
 
-SQL security tests (`supabase/tests/01`–`04`) and toolchain verification notes are documented in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+Full PostgreSQL RLS/concurrency SQL test steps and release build verification notes are in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ---
 
-## Related Documentation
+## Documentation Index
 
-- [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) — Live demo accounts & walkthrough.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DATABASE.md](docs/DATABASE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/PERMISSIONS.md](docs/PERMISSIONS.md)
-- [docs/ADR/0001-initial-architecture.md](docs/ADR/0001-initial-architecture.md) · [docs/VERIFICATION.md](docs/VERIFICATION.md)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/ADR/0001-initial-architecture.md](docs/ADR/0001-initial-architecture.md) — Architecture and design trade-offs.
+- [docs/DATABASE.md](docs/DATABASE.md) · [docs/ERD.md](docs/ERD.md) · [docs/DOMAIN_MODEL.md](docs/DOMAIN_MODEL.md) — Schema, invariants, and state machines.
+- [docs/SECURITY.md](docs/SECURITY.md) · [docs/PERMISSIONS.md](docs/PERMISSIONS.md) — RLS blueprint, QR protocol, and multi-branch RBAC.
+- [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) · [docs/VERIFICATION.md](docs/VERIFICATION.md) — Demo walkthrough and test verification log.
 
 ## License
 
