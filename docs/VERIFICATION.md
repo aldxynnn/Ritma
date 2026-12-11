@@ -1,0 +1,21 @@
+# Verified Toolchain, Tests & Build Artifacts
+
+- **Formatting & Static Analysis:**
+  - `dart format --output=none --set-exit-if-changed lib test` (`154 files`, 0 changed)
+  - `flutter analyze --suppress-analytics` (`0 issues`)
+- **Local PostgreSQL & SQL Security Tests (Docker Supabase Stack, Postgres 17):**
+  - Updated [supabase/config.toml](../supabase/config.toml) for Supabase CLI v3.3.0 (`[local_smtp]`, `[auth.email] enabled = true`) and ignored `node_modules/` in [.gitignore](../.gitignore).
+  - Executed `npx supabase start` and `npx supabase db reset`: all 5 migrations (`20261124000100`–`20261124000500`) + `supabase/seed.sql` applied cleanly.
+  - Executed `supabase/tests/01`–`04` directly inside `supabase_db_ritma` (`psql -v ON_ERROR_STOP=1`): all `4/4` passed.
+- **Supabase Cloud Schema Deployment (Singapore `ap-southeast-1`):**
+  - Verified `npx supabase db push --remote --dry-run` and applied `npx supabase db push --remote --yes`.
+  - Confirmed via `npx supabase migration list --remote` that all 5 versions (`20261124000100`–`20261124000500`) are synchronized on Cloud without overwriting existing data or running `seed.sql` on Cloud.
+- **Automated Flutter Test Suite:**
+  - Standard offline `flutter test --suppress-analytics`: unit/widget/E2E tests passed (`DemoSandboxEngine` & widget harnesses); [supabase_backend_integration_test.dart](../test/integration/supabase_backend_integration_test.dart) skips cleanly when run without `--dart-define`.
+  - Live real-backend run against local Supabase (`http://127.0.0.1:54321`) verified `AppMode.supabase`, concrete `Supabase*Repository` implementations, and operational workflows against GoTrue Auth, PostgREST, PostgreSQL RLS, and `SECURITY DEFINER` RPCs.
+- **Release Builds Verified on Windows 11 (Flutter 3.47.4 / Dart 3.13.3):**
+  - Web release: `flutter build web --release --suppress-analytics` -> `build/web/index.html`.
+  - Android release APK: `flutter build apk --release --suppress-analytics` -> `build/app/outputs/flutter-apk/app-release.apk`.
+  - iOS config verified: `ios/Runner.xcodeproj/project.pbxproj` defines `PRODUCT_BUNDLE_IDENTIFIER = com.ritma.ritma` and `IPHONEOS_DEPLOYMENT_TARGET = 15.0` (`.ipa` compilation requires macOS/Xcode).
+- **Safe Client Setup & Remaining Limits:**
+  - Populate git-ignored `env/dev.json` locally using `.\scripts\setup_dev_env.ps1` with only your Supabase Project URL and Publishable Key (`sb_publishable_...`) — `AppEnv.hasSupabaseConfig` explicitly rejects `sb_secret_` keys. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
