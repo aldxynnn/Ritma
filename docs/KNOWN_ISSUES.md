@@ -1,34 +1,27 @@
-# RITMA — Known Issues & Environment Blockers
+# RITMA — Known Environment & Tooling Notes
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-11
 
 ---
 
-## Active External / Environment Items
+## Environment & Build Notes
 
-1. **Dev/Demo Auth Email Confirmation Temporarily Disabled on Cloud (`ysgdtyexzmliidpiiarh`)**
-   - **Symptom:** `supabase/config.toml` sets `[auth.email] enable_confirmations = false` (pushed to Cloud `ysgdtyexzmliidpiiarh`) so newly registered dev/demo accounts receive an immediate session without inbox verification.
-   - **Action Before Production:** Must be restored to `enable_confirmations = true` (with a verified custom SMTP provider) via `npx supabase config push --remote` prior to staging/production release.
+1. **Per-Developer `env/dev.json` Remains Git-Ignored**
+   - **Behavior:** Runtime credentials (`SUPABASE_URL` + Publishable Key `sb_publishable_...`) live strictly in local git-ignored `env/dev.json` (generated from `env/dev.example.json`) and are never committed to Git.
+   - **Setup:** Fresh clones should populate `env/dev.json` before running `--dart-define-from-file=env/dev.json` against a linked Supabase project or local Docker stack (`http://127.0.0.1:54321`), or preview offline with `--dart-define=ENABLE_DEMO_MODE=true`.
 
-2. **Per-Developer `env/dev.json` Remains Git-Ignored**
-   - **Symptom:** Credentials (`SUPABASE_URL` + Publishable Key `sb_publishable_...`) live only in local git-ignored `env/dev.json` (generated via `.\scripts\setup_dev_env.ps1` from `env/dev.example.json`) and are never committed to Git.
-   - **Impact:** Fresh clones must populate `env/dev.json` before running `--dart-define-from-file=env/dev.json` against Cloud (`ysgdtyexzmliidpiiarh`) or local Docker (`http://127.0.0.1:54321`).
-
-3. **iOS Release Build Requires macOS / Xcode**
-   - **Symptom:** Active development host runs Windows 11.
-   - **Impact:** `flutter build web --release --dart-define-from-file=env/dev.json` (`build/web/index.html` `2,236` bytes, `main.dart.js` `3.34 MB`) and `flutter build apk --release --dart-define-from-file=env/dev.json` (`build/app/outputs/flutter-apk/app-release.apk`, `56.55 MB`) compiled cleanly on Windows, whereas iOS `.ipa` building/signing must run on macOS. `ios/Runner.xcodeproj/project.pbxproj` is verified with `PRODUCT_BUNDLE_IDENTIFIER = com.ritma.ritma` and `IPHONEOS_DEPLOYMENT_TARGET = 15.0`.
+2. **iOS Release Packaging Requires macOS / Xcode**
+   - **Behavior:** Web (`flutter build web --release`) and Android (`flutter build apk --release`) build on Windows/Linux/macOS, whereas `.ipa` archive compilation and code signing require macOS with Xcode (`PRODUCT_BUNDLE_IDENTIFIER = com.ritma.ritma`, `IPHONEOS_DEPLOYMENT_TARGET = 15.0`).
 
 ---
 
 ## Resolved Items
 
-- **Automatic Notification Outbox Population (`Resolved via Migration 20261124000700`):** Added `SECURITY DEFINER` triggers `private.notify_on_subscription_created()` and `private.notify_on_booking_change()` in `supabase/migrations/20261124000700_trainer_display_name_and_notification_hooks.sql` so subscription activation, class booking confirmation, waitlist joins, and waitlist promotions populate `public.user_notifications` automatically (verified live in `Notifications` UI during Cloud E2E).
+- **Automatic Notification Outbox Population (`Migration 20261124000700`):** Added `SECURITY DEFINER` triggers `private.notify_on_subscription_created()` and `private.notify_on_booking_change()` so subscription activation, class booking confirmation, waitlist joins, and waitlist promotions populate `public.user_notifications` automatically.
 
 ---
 
-## Tooling Notes (Windows Host & Supabase CLI v3.3.0)
+## Local Supabase CLI & Host Tooling Tips
 
-- **Supabase CLI v3.3.0 `--remote` Target Behavior:** When a local Supabase Docker stack is running, `npx supabase migration list` and `npx supabase db push --dry-run` target the local stack by default; pass `--remote` explicitly to inspect or push to linked Cloud (`ysgdtyexzmliidpiiarh`).
-- **Docker Local Services (`supabase_imgproxy_ritma`, `supabase_pooler_ritma`):** `npx supabase status` notes those two optional containers stopped cleanly under the active config without impacting Auth, REST, Postgres 17 (`54322`), Mailpit (`54324`), or Studio (`54323`).
-- **PowerShell `flutter` shim stall:** Invoking bare `flutter --version` without `.bat` and `--suppress-analytics` can stall in non-interactive subshells. Always invoke `& "C:\src\flutter\bin\flutter.bat" <args> --suppress-analytics` and `& "C:\src\flutter\bin\dart.bat" <args>`.
-- **`psql` password prompt:** Always pass `-w` (`--no-password`) when scripting `psql` checks so non-interactive sessions never hang waiting for interactive password input.
+- **Supabase CLI `--remote` Target Flag:** When a local Supabase Docker stack is running, `npx supabase migration list` and `npx supabase db push --dry-run` target the local stack by default; pass `--remote` explicitly when inspecting a linked remote environment.
+- **Optional Local Docker Containers (`imgproxy`, `pooler`):** Stopping optional `imgproxy` / `pooler` containers locally does not impact GoTrue Auth, PostgREST, PostgreSQL (`54322`), Mailpit (`54324`), or Studio (`54323`).

@@ -148,7 +148,7 @@ flutter test
   - Updated [supabase/config.toml](supabase/config.toml) for Supabase CLI v3.3.0 (`[local_smtp]`, `[auth.email] enabled = true`) and ignored `node_modules/` in [.gitignore](.gitignore).
   - Executed `npx supabase start` and `npx supabase db reset`: all 5 migrations (`20261124000100`–`20261124000500`) + `supabase/seed.sql` applied cleanly.
   - Executed `supabase/tests/01`–`04` directly inside `supabase_db_ritma` (`psql -v ON_ERROR_STOP=1`): all `4/4` passed (`02` updated to escape literal `%%` inside PL/pgSQL `RAISE EXCEPTION`).
-- **Supabase Cloud Schema Deployment (`ysgdtyexzmliidpiiarh`, Singapore `ap-southeast-1`):**
+- **Supabase Cloud Schema Deployment (Singapore `ap-southeast-1`):**
   - Verified `npx supabase db push --remote --dry-run` and applied `npx supabase db push --remote --yes`.
   - Confirmed via `npx supabase migration list --remote` that all 5 versions (`20261124000100`–`20261124000500`) are synchronized on Cloud without overwriting existing data or running `seed.sql` on Cloud.
 - **Automated Flutter Test Suite (`28 passed, 1 skipped` offline + `1/1` live integration):**

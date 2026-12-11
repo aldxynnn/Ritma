@@ -2,7 +2,7 @@
 
 **Last Updated:** 2026-11-25  
 **Live Hosted Web Demo:** https://ritma-pi.vercel.app (Vercel HTTPS, root base path `/`, clean HTML5 path routing)  
-**Target Supabase Cloud Project:** `ritma` (`ysgdtyexzmliidpiiarh`, `ap-southeast-1`)
+**Target Supabase Cloud Project:** `ritma` (`ap-southeast-1`)
 
 ---
 
