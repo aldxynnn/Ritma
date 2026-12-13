@@ -33,7 +33,7 @@ void main() {
     enableDemoMode: true,
   );
 
-  test('Wave 3 domains: PT credits isolation, trainer availability/conflicts, payments ledger, equipment tickets, and notifications', () async {
+  test('PT credits isolation, trainer availability/conflicts, payments ledger, equipment tickets, and notifications', () async {
     final container = ProviderContainer(
       overrides: [appEnvProvider.overrideWithValue(demoEnv)],
     );
@@ -269,7 +269,7 @@ void main() {
   });
 
   testWidgets(
-    'Wave 3 UI widgets render cleanly in dark mode at 1.5x text scale without overflow',
+    'PT, payments ledger, equipment, and notification views render cleanly in dark mode at 1.5x text scale without overflow',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1024, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));

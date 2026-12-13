@@ -824,7 +824,7 @@ void main() {
     },
   );
 
-  test('Phase 1: postgrest_filter_utils escapes ILIKE wildcards and quotes special PostgREST characters', () {
+  test('postgrest_filter_utils escapes ILIKE wildcards and quotes special PostgREST characters', () {
     expect(buildPostgrestIlikeOrFilter(const ['full_name'], '   '), isNull);
     expect(buildPostgrestIlikeOrFilter(const [], 'nadia'), isNull);
 
@@ -859,7 +859,7 @@ void main() {
     );
   });
 
-  test('Phase 1: DemoSandboxMemberRepository searches by name, code, email, phone, and special inputs', () async {
+  test('DemoSandboxMemberRepository searches by name, code, email, phone, and special inputs', () async {
     final engine = createSeededEngine();
     engine.currentUser = DemoSandboxEngine.ownerUser;
     final repo = DemoSandboxMemberRepository(engine);
@@ -905,7 +905,7 @@ void main() {
   });
 
   testWidgets(
-    'Phase 1: QrScannerSheet recovers from exceptions, surfaces error codes, and handles torch safely',
+    'QrScannerSheet recovers from exceptions, surfaces error codes, and handles torch safely',
     (tester) async {
       final streamCtrl = StreamController<String>(sync: true);
       addTearDown(streamCtrl.close);
