@@ -41,7 +41,7 @@ RITMA adopts a **Modular Monolith** architecture on both client (feature-first F
 | Technology | Role | Decision |
 |---|---|---|
 | **Firebase Cloud Messaging (FCM)** | Push notifications (waitlist promotion, reminders) | **Deferred to Phase 2** |
-| **GitHub Actions** | Automated CI (`dart format`, `flutter analyze`, `flutter test`, migration checks) | **Adopted (CI blueprint in DEPLOYMENT.md)** |
+| **GitHub Actions** | Automated CI (`dart format`, `flutter analyze`, `flutter test`) | **Adopted (`.github/workflows/ci.yml`)** |
 
 ---
 
