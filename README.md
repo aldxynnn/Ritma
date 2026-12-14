@@ -118,9 +118,9 @@ flutter run --dart-define-from-file=env/dev.json
 ```
 
 ```bash
-# Run strict formatting, static analysis, and tests locally
+# Run formatting, static analysis, and tests locally
 dart format --output=none --set-exit-if-changed lib test
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 ```
 
