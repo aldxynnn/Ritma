@@ -1,128 +1,132 @@
 # RITMA — Multi-Tenant Fitness & Gym Operations Platform
 
-RITMA is a cross-platform fitness and gym operations application built with **Flutter**, **Riverpod**, **GoRouter**, and **Supabase (PostgreSQL + Row Level Security)**. It separates member self-service (`/member/*`) and staff operations (`/ops/*`) inside one multi-organization, multi-branch codebase.
+**RITMA lets boutique studios and multi-branch gyms run member passes, class bookings, and staff operations from one platform without leaking data across branches or teams.**
+
+Members carry a rotating 60-second QR pass, book group classes or 1-on-1 personal training sessions, and track separated class and PT credit balances. Front-desk staff, instructors, trainers, and owners work inside a role-isolated console backed by PostgreSQL Row Level Security and transactional RPCs.
 
 [![CI](https://github.com/aldxynnn/Ritma/actions/workflows/ci.yml/badge.svg)](https://github.com/aldxynnn/Ritma/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?logo=vercel&logoColor=white)](https://ritma-pi.vercel.app)
-[![Flutter](https://img.shields.io/badge/Flutter-3.x%20%7C%20Riverpod-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-112F25)](https://github.com/aldxynnn/Ritma/releases/latest)
+[![Flutter](https://img.shields.io/badge/Flutter-3.47%2B%20%7C%20Riverpod-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%2017%20%2B%20RLS-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
 
-- **Live Web Demo (Multi-Role Sandbox):** [https://ritma-pi.vercel.app](https://ritma-pi.vercel.app) *(see [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for demo accounts and walkthrough)*
+**Stack:** Flutter 3.47+ (Android, iOS, Web) · Riverpod · GoRouter · Freezed · Supabase (PostgreSQL 17, Auth, RLS, PL/pgSQL RPCs)
 
 ---
 
-## Product Screenshots
+## Try it in 1 minute
+
+| What | Link | Login |
+| :--- | :--- | :--- |
+| **Web console & member app** | [ritma-pi.vercel.app](https://ritma-pi.vercel.app) | Tap a demo chip (`Owner (Multi-Role)`, `Branch Manager`, `Personal Trainer`, `Fitness Member`), or `demo.owner@ritma.app` / `RitmaDemo2026!` |
+| **Android app (APK)** | [Download from Releases](https://github.com/aldxynnn/Ritma/releases/latest) (`Ritma-v1.0.0.apk`) | Same demo accounts (connected to live Cloud Supabase) |
+| **Demo walkthrough** | [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) | 5 seeded roles in `RITMA Atelier & Athletic` (`SCBD` & `Senopati`) |
+
+> [!NOTE]
+> The hosted web app connects directly to a shared live Supabase Cloud database (`APP_ENV=dev` shows showcase login chips; `APP_ENV=prod` hides them). See `scripts/seed_cloud_demo.mjs` for the seeded demo data.
+
+**Suggested walkthrough:** sign in as **Owner (Multi-Role)** → inspect org-wide KPIs & check-ins → open **Members** and tap **Alya Rahma** to view separated Class/PT credits & append-only ledger → tap **Switch** in the top bar → select **Fitness Member** for the 60s QR pass → visit `/ops/dashboard` manually to see the role guard redirect back to `/workspaces`.
+
+---
+
+## Screenshots
 
 | Operations Dashboard (Desktop) | Studio Schedule & Live Roster (Desktop) |
 | :---: | :---: |
 | ![RITMA Operations Dashboard](docs/screenshots/ritma-ops-dashboard.png) | ![RITMA Studio Schedule](docs/screenshots/ritma-ops-schedule.png) |
-| *Org-wide & branch-scoped KPIs, recent check-ins, and class occupancy* | *Class schedule, capacity progress, waitlist status, and attendance roster* |
+| *Org-wide & branch-scoped KPIs, check-ins, and class occupancy* | *Upcoming classes, capacity progress, waitlist status, and live roster* |
 
 | Member Entitlements & Credit Ledger (Desktop) | Member Digital Access Pass & QR (Mobile) |
 | :---: | :---: |
 | ![RITMA Member Entitlements & Credit Ledger](docs/screenshots/ritma-ops-members-ledger.png) | ![RITMA Member Digital Access Pass](docs/screenshots/ritma-member-qr-mobile.png) |
-| *Separated facility access, class/PT credit balances, and append-only ledger* | *Rotating 60-second signed QR facility pass and live credit balances* |
+| *Separated facility access, class/PT balances, and immutable ledger* | *Rotating 60-second signed QR facility pass and live wallet balances* |
 
 ---
 
-## Core Architecture
+## What I built
+
+### Member experience (`/member/*`)
+- **Rotating QR facility pass.** Issues 60-second HMAC-SHA256 tokens (`rotate 45s`) validated server-side against per-org signing keys, branch rules, single-use nonces, and scan cooldowns.
+- **Class & PT bookings.** Self-service booking with atomic last-seat capacity checks, automatic waitlist placement (`#1` badge), early-cancel credit refunds, and 1-on-1 personal training scheduling.
+- **Separated wallet & ledger.** Displays facility access status, class credits, PT credits, visit timestamps, and an append-only transaction history.
+
+### Staff operations (`/ops/*`)
+- **Role- & branch-isolated shells.** Owners, branch managers, front desk, instructors, and personal trainers see only their permitted tabs and branch records—enforced both in GoRouter and PostgreSQL RLS.
+- **Front-desk check-in console.** Camera QR scanner (`mobile_scanner`), manual token validation, member lookup, floor occupancy counter, and audited force-override (`checkin.force_override`).
+- **Catalog, payments & operations.** Package rules (`facility_access`, `unlimited_class`, `class_credit`, `pt_credit`), manual payment/refund ledger, equipment maintenance tickets, and CSV report exports.
+
+### Backend (Supabase PostgreSQL 17 + RLS)
+- **Strict tenant & branch isolation.** Composite `(organization_id, id)` foreign keys and `FORCE ROW LEVEL SECURITY` bound to `(SELECT auth.uid())`.
+- **Transactional RPC engines.** Multi-table mutations execute inside `SECURITY DEFINER` PL/pgSQL functions with `SET search_path = pg_catalog, public, pg_temp`, `FOR UPDATE` locks, and request `idempotency_key` enforcement.
 
 ```mermaid
-flowchart TB
-    subgraph Client["Flutter Cross-Platform App (Android · iOS · Web)"]
-        Router["GoRouter (Role-Isolated /member/* & /ops/* Shells)"]
-        State["Riverpod State & Feature Controllers"]
-        Repos["Abstract Domain Repositories"]
-        SupaRepo["Supabase*Repository (Production)"]
-        DemoRepo["DemoSandboxEngine (Opt-In Non-Prod Sandbox)"]
-    end
-
-    subgraph Backend["Supabase (PostgreSQL 17)"]
-        Auth["GoTrue Auth (JWT Claims)"]
-        RLS["Row Level Security (Multi-Org & Multi-Branch Isolation)"]
-        RPC["SECURITY DEFINER Transactional RPCs (FOR UPDATE Booking, QR Verify, Ledger)"]
-        PG[("PostgreSQL Tables + Append-Only Credit Ledger")]
-    end
-
-    Router --> State --> Repos
-    Repos --> SupaRepo -->|"HTTPS + Publishable Key"| Auth
-    Repos -.-> DemoRepo
-    Auth --> RLS --> PG
-    SupaRepo --> RPC --> PG
+flowchart LR
+    C["Flutter App<br/>(Android · iOS · Web)"] -->|"HTTPS + JWT + Idempotency-Key"| A["Supabase Auth & PostgREST<br/>(RLS Tenant Isolation)"]
+    A --> R["SECURITY DEFINER RPCs<br/>(QR Verify · FOR UPDATE Booking · Ledger)"]
+    R --> PG[("PostgreSQL 17<br/>Append-Only Ledger & Audit Logs")]
 ```
 
-### Four Separated Domain Engines
-1. **Membership & Entitlements:** Distinguishes commercial package catalog, active subscriptions, and explicit branch access rights.
-2. **Facility Access (`QR Pass`):** Generates short-lived rotating 60-second signed QR tokens validated server-side with branch eligibility checks and double-scan cooldowns.
-3. **Class Booking & Waitlists:** Uses PostgreSQL `SELECT ... FOR UPDATE` inside transactional RPCs to prevent class overbooking under concurrent requests and manage FIFO waitlist promotions.
-4. **Append-Only Credit Ledger:** Tracks class credits and personal training (PT) credits separately via immutable ledger entries (`grant`, `consume`, `refund`, `expire`, `adjustment`) rather than mutable counter overwrites.
+Full architecture diagrams, module layout, database schema, security rules, and trade-offs live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATABASE.md](docs/DATABASE.md), and [docs/SECURITY.md](docs/SECURITY.md).
 
 ---
 
-## Architecture Decisions & Trade-offs
+## Problems I ran into
 
-1. **PostgreSQL Row Level Security (RLS) + `SECURITY DEFINER` RPCs instead of a custom middleware API:**
-   - *Why:* Enforcing tenant isolation (`organization_id`, `branch_id`) directly in PostgreSQL guarantees that client queries cannot leak cross-organization rows, while critical multi-table mutations (booking capacity + credit deduction + ledger append) remain atomic in SQL.
-   - *Trade-off:* Debugging SQL policies and PL/pgSQL RPCs requires dedicated database tests (`supabase/tests/01`–`04`), and complex cross-service integrations later require Edge Functions or a dedicated backend service.
-2. **Separated `Supabase*Repository` vs. `DemoSandboxEngine` behind domain repository interfaces:**
-   - *Why:* Lets reviewers explore all roles (Org Owner, Branch Manager, Front Desk, Trainer, Member) on the live Vercel build without provisioning personal Supabase accounts, while keeping production repositories cleanly testable against a real local Supabase stack.
-   - *Trade-off:* Business rules must stay synchronized between the PostgreSQL RPCs and the in-memory `DemoSandboxEngine` used in widget tests and the web demo.
-3. **Explicit compile-time key guard (`AppEnv.hasSupabaseConfig`):**
-   - *Why:* Flutter web and mobile bundles embed `--dart-define` values in client binaries; `AppEnv` explicitly rejects `sb_secret_` service-role keys so only publishable/anon keys can ever be configured client-side.
-   - *Trade-off:* All privileged operations must be gated by RLS or `SECURITY DEFINER` RPC checks rather than elevated client credentials.
+- **Instructor roster PII leak.** Early instructor queries read `class_bookings` joined to `members`, exposing phone numbers and emergency contacts across unrelated members. I moved roster loading behind a `SECURITY DEFINER` `get_session_roster` RPC scoped to `instructor_user_id = (SELECT auth.uid())` that returns booking state and display names without PII.
+- **Concurrent last-seat overbooking & credit double-spend.** Checking capacity before inserting allowed parallel booking requests to exceed room limits or double-debit credits. `book_class_session` now locks the `class_sessions` row first (`FOR UPDATE`), deducts FIFO `credit_grants`, writes immutable `credit_ledger_entries`, and rejects reused idempotency keys with mismatched payloads (`IDEMPOTENCY_KEY_REUSED`).
+- **UI-to-DB drift & network error leaks.** An Org Settings dialog offered `'gym'`/`'studio'` values rejected by PostgreSQL's `business_type` check constraint, while browser fetch failures surfaced raw `ClientException` URLs on the sign-in screen. Aligning form enums with SQL constraints, syncing `DemoSandboxEngine` parity rules, and mapping `AuthRetryableFetchException` / fetch errors in `ErrorMapper` resolved both.
 
 ---
 
-## Known Limitations
+## Known limitations
 
-- **Online-required transactional operations:** Facility QR verification, class booking, and credit ledger writes require network connectivity to PostgreSQL; offline check-in caching is not implemented.
-- **No integrated payment gateway:** Payment records and invoice ledger entries track manual/cashier-recorded transactions rather than live Stripe/Midtrans checkout webhooks.
-- **Demo sandbox state is ephemeral:** The live demo at `ritma-pi.vercel.app` runs in `ENABLE_DEMO_MODE=true` using in-memory seeded data that resets on page refresh.
-- **iOS release signing:** The Flutter project includes iOS configuration (`ios/Runner.xcodeproj`, deployment target iOS 15.0), but `.ipa` archiving requires a macOS host with Xcode and Apple signing certificates.
+- **Online-required mutations.** QR check-in, class bookings, and credit ledger writes require live PostgreSQL connectivity; offline queuing is not implemented.
+- **No live payment gateway.** Payments and partial refunds record cashier-verified methods (`cash`, `bank_transfer`, `card_terminal`) without Stripe/Midtrans webhooks.
+- **Shared demo database.** The Vercel preview shares a single live Supabase Cloud demo project (`scripts/seed_cloud_demo.mjs` resets/seeds idempotently).
+- **iOS release signing.** `ios/Runner.xcodeproj` (iOS 15.0) is included, but archiving a signed `.ipa` requires macOS with Xcode.
 
 ---
 
-## Automated Tests & CI
+## Tests & CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs formatting, static analysis, and automated tests on every push and pull request to `main`:
+GitHub Actions runs formatting, strict static analysis, and automated tests on every push and pull request to `main`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
-- **Flutter Unit & Widget Tests (`flutter test`):** **54 passing tests** across auth flows, multi-role workspace isolation, member pass QR & ops views, PT/payments/equipment workflows, PostgREST ILIKE filter escaping, theme & 1.5x text-scale dark mode overflow checks, plus **1 opt-in live Supabase integration test** (`test/integration/supabase_backend_integration_test.dart`, executed when `--dart-define=SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided).
-- **SQL & RLS Verification (`supabase/tests/`):** 4 PostgreSQL test scripts verifying tenant RLS isolation, append-only credit ledger immutability, concurrent booking locks, and rotating QR check-in rules.
+| Layer | What is verified | Suite / Count |
+| :--- | :--- | :---: |
+| **Flutter unit & widget** | Auth & role guards, entitlement/ledger separation, QR scanner debouncing, PostgREST `ILIKE` escaping, `DemoSandboxEngine` SQL parity, `ErrorMapper`, 1.5x text scale dark theme | **55 passing** *(+1 opt-in live Supabase suite)* |
+| **PostgreSQL & RLS (SQL)** | Multi-org/branch RLS isolation, append-only ledger immutability, QR nonce replay & cooldowns, concurrent `FOR UPDATE` booking locks, PT/equipment workflows | **5 SQL scripts** (`supabase/tests/01`–`05`) |
+
+---
+
+## Run locally
+
+**Prerequisites:** Flutter 3.47+ (Dart 3.13+), optional Supabase CLI + Docker for local PostgreSQL.
 
 ```bash
+# 1. Run with in-memory Demo Sandbox (no backend credentials required)
 flutter pub get
+flutter run --dart-define=ENABLE_DEMO_MODE=true
+```
+
+```bash
+# 2. Run against local or Cloud Supabase
+cp env/dev.example.json env/dev.json   # git-ignored; fill SUPABASE_URL & SUPABASE_ANON_KEY
+flutter pub get
+dart run build_runner build
+flutter run --dart-define-from-file=env/dev.json
+```
+
+```bash
+# Run strict formatting, static analysis, and tests locally
 dart format --output=none --set-exit-if-changed lib test
-flutter analyze --no-fatal-infos
+flutter analyze
 flutter test
 ```
 
----
-
-## Local Setup
-
-**Prerequisites:** Flutter 3.x (Dart 3.x), optional Supabase CLI + Docker for local PostgreSQL.
-
-1. **Run with Demo Sandbox (no backend credentials required):**
-   ```bash
-   flutter pub get
-   flutter run --dart-define=ENABLE_DEMO_MODE=true
-   ```
-2. **Run against Local or Cloud Supabase:**
-   Copy [`env/dev.example.json`](env/dev.example.json) to `env/dev.json` (git-ignored) and provide your Supabase URL and publishable key:
-   ```bash
-   flutter pub get
-   dart run build_runner build
-   flutter run --dart-define-from-file=env/dev.json
-   ```
-
-> **Security Note:** Never commit `env/dev.json`, `.env`, or `SUPABASE_SERVICE_ROLE_KEY`.
+> [!IMPORTANT]
+> Never commit `env/dev.json`, `.env`, or `SUPABASE_SERVICE_ROLE_KEY`. All client-side builds reject `sb_secret_` keys at startup via `AppEnv.hasSupabaseConfig`.
 
 ---
 
-## Documentation
-
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Modular Flutter layers, state management, and Supabase topology
-- [`docs/DATABASE.md`](docs/DATABASE.md) — Schema specifications, constraints, indexes, and transactional RPCs
-- [`docs/SECURITY.md`](docs/SECURITY.md) — RLS tenant isolation model, `SECURITY DEFINER` governance, and QR signing protocol
-- [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) — Demo accounts and walkthrough for the live web preview
+Built by [Aldiyanto](https://github.com/aldxynnn) · [MIT License](LICENSE)

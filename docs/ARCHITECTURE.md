@@ -55,24 +55,41 @@ lib/
 │   ├── bootstrap.dart            # Logging, global error capture, ProviderScope
 │   └── router/                   # GoRouter shells (/member/* vs /ops/*) & guards
 ├── core/                         # Domain-agnostic shared primitives
-│   ├── config/                   # AppEnv (--dart-define), TenantContext
+│   ├── config/                   # AppEnv (--dart-define & prod/dev secret guard)
+│   ├── demo/                     # DemoSandboxEngine (opt-in non-prod in-memory parity engine)
 │   ├── errors/                   # AppFailure (Freezed sealed union), ErrorMapper
+│   ├── export/                   # Cross-platform CSV exporter (io / web)
 │   ├── logging/                  # AppLogger (package:logging)
+│   ├── network/                  # Supabase provider wiring
 │   ├── repository/               # BaseRepository error-mapping guard
 │   ├── result/                   # Result<T> (Success / Failure)
-│   ├── theme/                    # Tokens, typography, light/dark, Member/Ops density
-│   └── widgets/                  # Shared primitives (AsyncStateView, etc.)
+│   ├── state/                    # RitmaSync cross-feature invalidation bus
+│   ├── theme/                    # Editorial Kinetic tokens, light/dark themes
+│   ├── utils/                    # PostgREST filter escaping & IANA timezone helpers
+│   └── widgets/                  # Shared primitives (AsyncStateView, RitmaResponsiveScaffold)
 └── features/                     # Isolated vertical feature modules
-    ├── foundation/               # Initial verified shell (replaced by auth/dashboard)
-    ├── auth/                     # [Milestone 2] Sign-in, session, context switcher
-    ├── organizations/            # [Milestone 3] Org, branch, room, staff roles
-    ├── members/                  # [Milestone 3] Directory, profiles, status
-    ├── packages/                 # [Milestone 4] Gym, class, hybrid catalogs
-    ├── entitlements/             # [Milestone 4] Subscriptions, entitlements, credit ledger
-    ├── facility_access/          # [Milestone 5] Rotating QR pass, staff scanner, visits
-    ├── booking/                  # [Milestone 6] Templates, schedules, bookings, waitlist, attendance
-    └── dashboard/                # [Milestone 7] Owner/Branch Manager live KPIs
+    ├── auth/                     # Sign-in, profile, multi-role workspace switcher
+    ├── organizations/            # Org, branch, room, staff invitations, audit logs
+    ├── members/                  # Directory, profiles, status transitions, claim flow
+    ├── packages/                 # Catalog, entitlement rules, subscriptions, credit ledger
+    ├── facility_access/          # Rotating 60s QR pass, staff scanner, facility visits
+    ├── booking/                  # Class schedules, live roster, bookings, waitlist, attendance
+    ├── personal_training/        # Trainer profiles, availability windows, PT bookings
+    ├── payments/                 # Payment ledger, manual recorded refunds
+    ├── operations_extras/        # Equipment assets, maintenance tickets, DB-trigger notifications
+    └── dashboard/                # Owner/Branch Manager KPIs & CSV report exports
 ```
+
+### Four Separated Domain Engines
+1. **Membership & Entitlements:** Distinguishes commercial package catalogs (`packages`), active subscriptions (`member_subscriptions`), and normalized branch/class eligibility (`member_entitlements`).
+2. **Facility Access (`QR Pass`):** Issues rotating 60-second HMAC-SHA256 tokens validated server-side against per-org signing keys, single-use nonces, branch access rules, and duplicate-scan cooldowns.
+3. **Class Booking, Waitlists & PT:** Acquires `SELECT ... FOR UPDATE` / `pg_advisory_xact_lock` inside transactional RPCs to prevent overbooking under concurrent requests, manage FIFO waitlist promotions, and enforce trainer availability windows.
+4. **Append-Only Credit Ledger:** Tracks class credits and personal training (PT) credits separately via immutable ledger entries (`grant`, `consume`, `refund`, `expire`, `adjustment`) rather than mutable counter overwrites.
+
+### Architectural Decisions & Trade-Offs
+1. **PostgreSQL Row Level Security (RLS) + `SECURITY DEFINER` RPCs instead of a custom middleware API:** Enforces tenant isolation (`organization_id`, `branch_id`) directly in PostgreSQL so client queries cannot leak cross-organization rows while multi-table mutations stay ACID. Trade-off: policy and RPC verification requires dedicated database tests (`supabase/tests/01`–`05`).
+2. **Separated `Supabase*Repository` vs. `DemoSandboxEngine` behind domain repository interfaces:** Enables offline widget tests and opt-in sandbox demos (`ENABLE_DEMO_MODE=true`) without external accounts, while production repositories execute directly against Supabase. Trade-off: business invariants (idempotency conflicts, class-scoped entitlements, FIFO grant debits, timezone handling) must stay synchronized across SQL and Dart.
+3. **Explicit compile-time key guard (`AppEnv.hasSupabaseConfig`):** Flutter bundles embed `--dart-define` values in client artifacts; `AppEnv` explicitly rejects `sb_secret_` service-role keys client-side so privileged enforcement rests solely on RLS and `SECURITY DEFINER` checks.
 
 ### Layer Responsibilities Inside Each Feature
 Each feature follows up to four clear layers (omitting empty layers to avoid unnecessary boilerplate):
