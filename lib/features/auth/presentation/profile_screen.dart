@@ -434,13 +434,39 @@ class _OrgSettingsDialogState extends ConsumerState<_OrgSettingsDialog> {
   bool _saving = false;
   String? _error;
 
+  static const _validBusinessTypes = <String>{
+    'hybrid',
+    'traditional_gym',
+    'boutique_studio',
+    'crossfit_functional',
+    'personal_training',
+    'multi_branch',
+  };
+
+  static const _validTimezones = <String>{
+    'UTC',
+    'Asia/Jakarta',
+    'Asia/Singapore',
+    'Asia/Makassar',
+    'Asia/Jayapura',
+  };
+
+  static const _validCurrencies = <String>{'USD', 'IDR', 'SGD', 'EUR'};
+
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.organization.name);
-    _businessType = widget.organization.businessType;
-    _timezone = widget.organization.timezone;
-    _currencyCode = widget.organization.currencyCode;
+    _businessType =
+        _validBusinessTypes.contains(widget.organization.businessType)
+        ? widget.organization.businessType
+        : 'hybrid';
+    _timezone = _validTimezones.contains(widget.organization.timezone)
+        ? widget.organization.timezone
+        : 'UTC';
+    _currencyCode = _validCurrencies.contains(widget.organization.currencyCode)
+        ? widget.organization.currencyCode
+        : 'USD';
   }
 
   @override
@@ -481,15 +507,33 @@ class _OrgSettingsDialogState extends ConsumerState<_OrgSettingsDialog> {
                 ),
                 const SizedBox(height: RitmaSpacing.xs),
                 DropdownButtonFormField<String>(
-                  initialValue:
-                      const {'gym', 'studio', 'hybrid'}.contains(_businessType)
-                      ? _businessType
-                      : 'hybrid',
+                  initialValue: _businessType,
                   decoration: const InputDecoration(labelText: 'Business Type'),
                   items: const [
-                    DropdownMenuItem(value: 'gym', child: Text('Gym')),
-                    DropdownMenuItem(value: 'studio', child: Text('Studio')),
-                    DropdownMenuItem(value: 'hybrid', child: Text('Hybrid')),
+                    DropdownMenuItem(
+                      value: 'hybrid',
+                      child: Text('Hybrid (Gym + Studio)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'traditional_gym',
+                      child: Text('Traditional Gym'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'boutique_studio',
+                      child: Text('Boutique Studio'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'crossfit_functional',
+                      child: Text('CrossFit / Functional'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'personal_training',
+                      child: Text('Personal Training Studio'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'multi_branch',
+                      child: Text('Multi-Branch Organization'),
+                    ),
                   ],
                   onChanged: (v) {
                     if (v != null) setState(() => _businessType = v);
@@ -497,16 +541,7 @@ class _OrgSettingsDialogState extends ConsumerState<_OrgSettingsDialog> {
                 ),
                 const SizedBox(height: RitmaSpacing.xs),
                 DropdownButtonFormField<String>(
-                  initialValue:
-                      const {
-                        'UTC',
-                        'Asia/Jakarta',
-                        'Asia/Singapore',
-                        'Asia/Makassar',
-                        'Asia/Jayapura',
-                      }.contains(_timezone)
-                      ? _timezone
-                      : 'UTC',
+                  initialValue: _timezone,
                   decoration: const InputDecoration(labelText: 'Timezone'),
                   items: const [
                     DropdownMenuItem(value: 'UTC', child: Text('UTC')),
@@ -533,10 +568,7 @@ class _OrgSettingsDialogState extends ConsumerState<_OrgSettingsDialog> {
                 ),
                 const SizedBox(height: RitmaSpacing.xs),
                 DropdownButtonFormField<String>(
-                  initialValue:
-                      const {'USD', 'IDR', 'SGD', 'EUR'}.contains(_currencyCode)
-                      ? _currencyCode
-                      : 'USD',
+                  initialValue: _currencyCode,
                   decoration: const InputDecoration(labelText: 'Currency'),
                   items: const [
                     DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),

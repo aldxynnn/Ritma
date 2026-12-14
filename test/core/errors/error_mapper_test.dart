@@ -47,6 +47,21 @@ void main() {
 
       const authValidation = AuthException('Invalid login credentials');
       expect(ErrorMapper.map(authValidation), isA<ValidationFailure>());
+
+      final retryable = AuthRetryableFetchException(
+        message: 'ClientException: Failed to fetch, uri=https://example.supabase.co/auth/v1/token',
+      );
+      final mappedRetryable = ErrorMapper.map(retryable);
+      expect(mappedRetryable, isA<NetworkFailure>());
+      expect(mappedRetryable.message, isNot(contains('supabase.co')));
+      expect(mappedRetryable.message, isNot(contains('ClientException')));
+
+      final rawFetchError = Exception(
+        'ClientException: Failed to fetch, uri=https://example.supabase.co/rest/v1/members',
+      );
+      final mappedRaw = ErrorMapper.map(rawFetchError);
+      expect(mappedRaw, isA<NetworkFailure>());
+      expect(mappedRaw.message, isNot(contains('supabase.co')));
     });
 
     test('maps PostgrestException SQLSTATE and RITMA domain codes', () {

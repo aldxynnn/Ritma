@@ -23,6 +23,9 @@ abstract final class ErrorMapper {
     if (error is AppException) {
       return error.failure;
     }
+    if (error is AuthRetryableFetchException) {
+      return AppFailure.network(cause: error);
+    }
     if (error is AuthException) {
       return _mapAuthException(error);
     }
@@ -34,6 +37,9 @@ abstract final class ErrorMapper {
         message: 'The request timed out. Please try again.',
         cause: error,
       );
+    }
+    if (_looksLikeNetworkError('${error.runtimeType} $error')) {
+      return AppFailure.network(cause: error);
     }
     if (error is FormatException) {
       return AppFailure.validation(message: error.message);
@@ -49,6 +55,9 @@ abstract final class ErrorMapper {
 
   static AppFailure _mapAuthException(AuthException error) {
     final lower = error.message.toLowerCase();
+    if (_looksLikeNetworkError(lower)) {
+      return AppFailure.network(cause: error);
+    }
     if (lower.contains('email not confirmed')) {
       return const AppFailure.validation(
         message: 'Your email address has not been confirmed yet. Check your inbox or verify your account before signing in.',
@@ -62,10 +71,21 @@ abstract final class ErrorMapper {
         lower.contains('session')) {
       return AppFailure.unauthorized(message: error.message, cause: error);
     }
-    if (lower.contains('network') || lower.contains('socket')) {
-      return AppFailure.network(message: error.message, cause: error);
-    }
     return AppFailure.validation(message: error.message);
+  }
+
+  static bool _looksLikeNetworkError(String raw) {
+    final lower = raw.toLowerCase();
+    return lower.contains('failed to fetch') ||
+        lower.contains('clientexception') ||
+        lower.contains('socketexception') ||
+        lower.contains('handshakeexception') ||
+        lower.contains('xmlhttprequest') ||
+        lower.contains('network') ||
+        lower.contains('socket') ||
+        lower.contains('connection refused') ||
+        lower.contains('connection reset') ||
+        lower.contains('connection closed');
   }
 
   static AppFailure _mapPostgrestException(PostgrestException error) {

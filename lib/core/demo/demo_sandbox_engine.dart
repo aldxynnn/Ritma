@@ -26,6 +26,7 @@ import '../../features/payments/domain/payment_record_model.dart';
 import '../../features/personal_training/domain/pt_models.dart';
 import '../errors/app_failure.dart';
 import '../errors/error_mapper.dart';
+import '../utils/ritma_timezone.dart';
 
 /// Shared non-production in-memory backend simulator used ONLY when
 /// `ENABLE_DEMO_MODE=true` without live Supabase credentials.
@@ -67,6 +68,8 @@ class DemoSandboxEngine {
   final List<MemberSubscriptionModel> subscriptions =
       <MemberSubscriptionModel>[];
   final List<MemberEntitlementModel> entitlements = <MemberEntitlementModel>[];
+  final Map<String, List<String>> _entitlementAllowedClassTypes =
+      <String, List<String>>{};
   final List<CreditGrantModel> creditGrants = <CreditGrantModel>[];
   final List<CreditLedgerEntryModel> ledgerEntries = <CreditLedgerEntryModel>[];
   final Map<String, String> _assignIdempotency = <String, String>{};
@@ -84,6 +87,9 @@ class DemoSandboxEngine {
   final List<ClassBookingModel> classBookings = <ClassBookingModel>[];
   final Map<String, BookingActionOutcome> _bookingIdempotency =
       <String, BookingActionOutcome>{};
+  final Map<String, ({String memberId, String sessionId})>
+  _bookingIdempotencyFingerprints =
+      <String, ({String memberId, String sessionId})>{};
   final List<PaymentRecordModel> paymentRecords = <PaymentRecordModel>[];
   final List<PaymentRefundModel> paymentRefunds = <PaymentRefundModel>[];
   final Map<String, RefundOutcome> _refundIdempotency =
@@ -96,6 +102,9 @@ class DemoSandboxEngine {
   final Map<String, PtSessionModel> ptSessions = <String, PtSessionModel>{};
   final Map<String, PtBookingOutcome> _ptIdempotency =
       <String, PtBookingOutcome>{};
+  final Map<String, ({String memberId, String trainerId})>
+  _ptIdempotencyFingerprints =
+      <String, ({String memberId, String trainerId})>{};
   final Map<String, EquipmentAssetModel> equipmentAssets =
       <String, EquipmentAssetModel>{};
   final Map<String, MaintenanceTicketModel> maintenanceTickets =
@@ -1226,9 +1235,10 @@ class DemoSandboxEngine {
             rule.branchAccessScope == BranchAccessScope.singleBranch
             ? <String>[branchId]
             : rule.allowedBranchIds;
+        final entId = _uuid.v4();
         entitlements.add(
           MemberEntitlementModel(
-            id: _uuid.v4(),
+            id: entId,
             organizationId: orgId,
             memberId: memberId,
             subscriptionId: subId,
@@ -1241,6 +1251,11 @@ class DemoSandboxEngine {
             allowedBranchIds: allowedBranches,
           ),
         );
+        if (rule.allowedClassTypeIds.isNotEmpty) {
+          _entitlementAllowedClassTypes[entId] = List<String>.unmodifiable(
+            rule.allowedClassTypeIds,
+          );
+        }
       } else {
         final creditType = rule.entitlementKind == EntitlementKind.ptCredit
             ? CreditType.ptCredit
@@ -1485,6 +1500,18 @@ class DemoSandboxEngine {
           ),
         );
       }
+
+      eligibleIndices.sort((a, b) {
+        final expA = creditGrants[a].expiresAt;
+        final expB = creditGrants[b].expiresAt;
+        if (expA == null && expB != null) return 1;
+        if (expA != null && expB == null) return -1;
+        if (expA != null && expB != null) {
+          final cmp = expA.compareTo(expB);
+          if (cmp != 0) return cmp;
+        }
+        return creditGrants[a].id.compareTo(creditGrants[b].id);
+      });
 
       for (final idx in eligibleIndices) {
         if (toDebit <= 0) {
@@ -2099,6 +2126,16 @@ class DemoSandboxEngine {
     final scopedKey = 'book:$orgId:$idempotencyKey';
     final replay = _bookingIdempotency[scopedKey];
     if (replay != null) {
+      final fp = _bookingIdempotencyFingerprints[scopedKey];
+      if (fp != null &&
+          (fp.memberId != memberId || fp.sessionId != sessionId)) {
+        throw const AppException(
+          AppFailure.conflict(
+            message: 'Key already used for different booking.',
+            code: 'IDEMPOTENCY_KEY_REUSED',
+          ),
+        );
+      }
       return replay.copyWith(idempotentReplay: true);
     }
 
@@ -2188,6 +2225,10 @@ class DemoSandboxEngine {
         status: BookingStatus.confirmed,
       );
       _bookingIdempotency[scopedKey] = outcome;
+      _bookingIdempotencyFingerprints[scopedKey] = (
+        memberId: memberId,
+        sessionId: sessionId,
+      );
       return outcome;
     } else if (session.waitlistEnabled) {
       var maxPos = 0;
@@ -2219,6 +2260,10 @@ class DemoSandboxEngine {
         waitlistPosition: nextPos,
       );
       _bookingIdempotency[scopedKey] = outcome;
+      _bookingIdempotencyFingerprints[scopedKey] = (
+        memberId: memberId,
+        sessionId: sessionId,
+      );
       return outcome;
     }
 
@@ -2463,7 +2508,10 @@ class DemoSandboxEngine {
           !e.validFrom.isAfter(now) &&
           e.validUntil.isAfter(now) &&
           (e.branchAccessScope == BranchAccessScope.allBranches ||
-              e.allowedBranchIds.contains(branchId)),
+              e.allowedBranchIds.contains(branchId)) &&
+          (e.classScope == ClassScope.allClasses ||
+              (_entitlementAllowedClassTypes[e.id]?.contains(classTypeId) ??
+                  false)),
     );
     if (hasUnlimited) {
       return true;
@@ -2708,6 +2756,16 @@ class DemoSandboxEngine {
     final scopedKey = 'pt:$orgId:$idempotencyKey';
     final replay = _ptIdempotency[scopedKey];
     if (replay != null) {
+      final fp = _ptIdempotencyFingerprints[scopedKey];
+      if (fp != null &&
+          (fp.memberId != memberId || fp.trainerId != trainerId)) {
+        throw const AppException(
+          AppFailure.conflict(
+            message: 'Key already used for different PT booking.',
+            code: 'IDEMPOTENCY_KEY_REUSED',
+          ),
+        );
+      }
       return replay.copyWith(idempotentReplay: true);
     }
 
@@ -2762,10 +2820,10 @@ class DemoSandboxEngine {
       );
     }
 
-    final tzOffset = switch (branches[trainer.homeBranchId]?.timezone) {
-      'Asia/Jakarta' => const Duration(hours: 7),
-      _ => Duration.zero,
-    };
+    final tzOffset = RitmaTimezone.offsetFor(
+      branches[trainer.homeBranchId]?.timezone ??
+          organizations[orgId]?.timezone,
+    );
     final localStart = startsAt.toUtc().add(tzOffset);
     final localEnd = endsAt.toUtc().add(tzOffset);
     final dow = localStart.weekday % 7;
@@ -2834,7 +2892,11 @@ class DemoSandboxEngine {
       );
     }
 
-    final cost = creditCost ?? trainer.defaultCreditCost;
+    final cost =
+        (creditCost != null &&
+            _hasOrgPermission(orgId, 'pt.manage', branchId: branchId))
+        ? creditCost
+        : trainer.defaultCreditCost;
     if (cost <= 0) {
       throw const AppException(
         AppFailure.validation(message: 'Credit cost must be positive.'),
@@ -2880,6 +2942,10 @@ class DemoSandboxEngine {
       creditCost: cost,
     );
     _ptIdempotency[scopedKey] = outcome;
+    _ptIdempotencyFingerprints[scopedKey] = (
+      memberId: memberId,
+      trainerId: trainerId,
+    );
     return outcome;
   }
 
@@ -3750,11 +3816,13 @@ class DemoSandboxEngine {
       );
     }
     final allowed = switch (reportType) {
-      ReportExportType.visits => _hasOrgPermission(
-        orgId,
-        'checkin.read',
-        branchId: branchId,
-      ),
+      ReportExportType.visits =>
+        _hasOrgPermission(orgId, 'checkin.read', branchId: branchId) ||
+            _hasOrgPermission(
+              orgId,
+              branchId == null ? 'dashboard.org.read' : 'dashboard.branch.read',
+              branchId: branchId,
+            ),
       ReportExportType.payments => _hasOrgPermission(
         orgId,
         'payment.read',
@@ -3765,10 +3833,11 @@ class DemoSandboxEngine {
         'member.read',
         branchId: branchId,
       ),
-      ReportExportType.attendance =>
-        _hasOrgPermission(orgId, 'booking.read', branchId: branchId) ||
-            _hasOrgPermission(orgId, 'schedule.manage', branchId: branchId) ||
-            _hasOrgPermission(orgId, 'attendance.mark', branchId: branchId),
+      ReportExportType.attendance => _hasOrgPermission(
+        orgId,
+        'booking.read',
+        branchId: branchId,
+      ),
     };
     if (!allowed) {
       throw const AppException(

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ritma/core/config/app_env.dart';
 import 'package:ritma/core/config/app_env_provider.dart';
 import 'package:ritma/core/demo/demo_sandbox_engine.dart';
+import 'package:ritma/core/errors/app_failure.dart';
 import 'package:ritma/core/errors/error_mapper.dart';
 import 'package:ritma/core/export/csv_exporter.dart';
 import 'package:ritma/core/utils/postgrest_filter_utils.dart';
@@ -15,11 +16,14 @@ import 'package:ritma/features/auth/domain/auth_session_state.dart';
 import 'package:ritma/features/auth/domain/auth_user.dart';
 import 'package:ritma/features/auth/domain/ritma_role.dart';
 import 'package:ritma/features/auth/domain/user_profile.dart';
+import 'package:ritma/features/auth/presentation/profile_screen.dart';
+import 'package:ritma/features/booking/domain/booking_models.dart';
 import 'package:ritma/features/booking/presentation/member_schedule_view.dart';
 import 'package:ritma/features/booking/presentation/ops_schedule_roster_view.dart';
 import 'package:ritma/features/dashboard/domain/report_export_model.dart';
 import 'package:ritma/features/facility_access/presentation/qr_scanner_sheet.dart';
 import 'package:ritma/features/members/infrastructure/demo_sandbox_member_repository.dart';
+import 'package:ritma/features/organizations/application/organization_providers.dart';
 import 'package:ritma/features/packages/domain/package_models.dart';
 import 'package:ritma/features/packages/presentation/packages_catalog_view.dart';
 import 'package:ritma/features/payments/domain/payment_record_model.dart';
@@ -965,6 +969,256 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('QR_INVALID_SIGNATURE'), findsOneWidget);
+    },
+  );
+
+  test('DemoSandboxEngine enforces SQL parity for class-scoped unlimited, idempotency conflicts, FIFO debit, and PT creditCost', () {
+    final engine = createSeededEngine();
+    engine.currentUser = DemoSandboxEngine.ownerUser;
+
+    final freshMember = engine.registerMember(
+      orgId: DemoSandboxEngine.seedOrgId,
+      homeBranchId: DemoSandboxEngine.seedBranchDowntownId,
+      memberCode: 'RTM-PARITY',
+      fullName: 'Parity Tester',
+      email: 'parity@ritma.demo',
+    );
+    final classTypesList = engine.classTypes.values
+        .where((c) => c.organizationId == DemoSandboxEngine.seedOrgId)
+        .toList();
+    final allowedClassType = classTypesList[0];
+    final otherClassType = classTypesList[1];
+    final roomId = engine.rooms.values
+        .firstWhere((r) => r.branchId == DemoSandboxEngine.seedBranchDowntownId)
+        .id;
+
+    // 1. Class-scoped unlimited entitlement covers only allowed classType
+    final yogaPkg = engine.createPackage(
+      orgId: DemoSandboxEngine.seedOrgId,
+      name: 'Yoga Unlimited Only',
+      description: 'Only allows first class type',
+      packageType: PackageType.hybrid,
+      priceMinor: 10000,
+      currencyCode: 'USD',
+      rules: [
+        CreatePackageRuleInput(
+          entitlementKind: EntitlementKind.unlimitedClass,
+          durationDays: 30,
+          branchAccessScope: BranchAccessScope.allBranches,
+          classScope: ClassScope.selectedClasses,
+          allowedClassTypeIds: [allowedClassType.id],
+        ),
+      ],
+    );
+    engine.assignPackageToMember(
+      orgId: DemoSandboxEngine.seedOrgId,
+      branchId: DemoSandboxEngine.seedBranchDowntownId,
+      memberId: freshMember.id,
+      packageId: yogaPkg.id,
+      paymentMethod: PaymentMethod.cash,
+      idempotencyKey: 'assign-parity-1',
+    );
+
+    final futureStart1 = DateTime.now().toUtc().add(const Duration(days: 2));
+    final futureStart2 = DateTime.now().toUtc().add(const Duration(days: 3));
+    final allowedSession = engine.createClassSession(
+      orgId: DemoSandboxEngine.seedOrgId,
+      branchId: DemoSandboxEngine.seedBranchDowntownId,
+      roomId: roomId,
+      classTypeId: allowedClassType.id,
+      title: 'Allowed Unlimited Session',
+      startsAt: futureStart1,
+      endsAt: futureStart1.add(const Duration(hours: 1)),
+      capacity: 10,
+      creditCost: 2,
+      cancellationCutoffAt: futureStart1.subtract(const Duration(hours: 4)),
+    );
+    final blockedSession = engine.createClassSession(
+      orgId: DemoSandboxEngine.seedOrgId,
+      branchId: DemoSandboxEngine.seedBranchDowntownId,
+      roomId: roomId,
+      classTypeId: otherClassType.id,
+      title: 'Disallowed Class Type Session',
+      startsAt: futureStart2,
+      endsAt: futureStart2.add(const Duration(hours: 1)),
+      capacity: 10,
+      creditCost: 2,
+      cancellationCutoffAt: futureStart2.subtract(const Duration(hours: 4)),
+    );
+
+    final bookedAllowed = engine.bookClassSession(
+      orgId: DemoSandboxEngine.seedOrgId,
+      sessionId: allowedSession.id,
+      memberId: freshMember.id,
+      idempotencyKey: 'book-parity-key',
+    );
+    expect(bookedAllowed.status, BookingStatus.confirmed);
+
+    // Reusing same idempotencyKey for a different session throws IDEMPOTENCY_KEY_REUSED
+    expect(
+      () => engine.bookClassSession(
+        orgId: DemoSandboxEngine.seedOrgId,
+        sessionId: blockedSession.id,
+        memberId: freshMember.id,
+        idempotencyKey: 'book-parity-key',
+      ),
+      throwsA(
+        isA<AppException>().having(
+          (e) => (e.failure as ConflictFailure).code,
+          'code',
+          'IDEMPOTENCY_KEY_REUSED',
+        ),
+      ),
+    );
+
+    // Disallowed classType is not covered by selected-classes unlimited entitlement
+    expect(
+      () => engine.bookClassSession(
+        orgId: DemoSandboxEngine.seedOrgId,
+        sessionId: blockedSession.id,
+        memberId: freshMember.id,
+        idempotencyKey: 'book-parity-blocked',
+      ),
+      throwsA(
+        isA<AppException>().having(
+          (e) => (e.failure as ConflictFailure).code,
+          'code',
+          'INSUFFICIENT_CREDITS',
+        ),
+      ),
+    );
+
+    // 2. adjustMemberCredits debit sorts grants FIFO by expiresAt ASC
+    final laterExpiry = DateTime.now().toUtc().add(const Duration(days: 60));
+    final soonerExpiry = DateTime.now().toUtc().add(const Duration(days: 5));
+    engine.adjustMemberCredits(
+      orgId: DemoSandboxEngine.seedOrgId,
+      memberId: freshMember.id,
+      creditType: CreditType.classCredit,
+      delta: 3,
+      reason: 'Later expiring grant',
+      idempotencyKey: 'grant-later',
+      expiresAt: laterExpiry,
+    );
+    engine.adjustMemberCredits(
+      orgId: DemoSandboxEngine.seedOrgId,
+      memberId: freshMember.id,
+      creditType: CreditType.classCredit,
+      delta: 2,
+      reason: 'Sooner expiring grant',
+      idempotencyKey: 'grant-sooner',
+      expiresAt: soonerExpiry,
+    );
+    engine.adjustMemberCredits(
+      orgId: DemoSandboxEngine.seedOrgId,
+      memberId: freshMember.id,
+      creditType: CreditType.classCredit,
+      delta: -2,
+      reason: 'FIFO debit test',
+      idempotencyKey: 'debit-fifo',
+    );
+    final memberGrants = engine.creditGrants
+        .where((g) => g.memberId == freshMember.id)
+        .toList();
+    final soonerGrant = memberGrants.firstWhere(
+      (g) => g.expiresAt == soonerExpiry,
+    );
+    final laterGrant = memberGrants.firstWhere(
+      (g) => g.expiresAt == laterExpiry,
+    );
+    expect(soonerGrant.remainingAmount, 0);
+    expect(soonerGrant.status, CreditGrantStatus.depleted);
+    expect(laterGrant.remainingAmount, 3);
+
+    // 3. Member caller cannot override PT creditCost without pt.manage
+    final trainer = engine.trainerProfiles.values.firstWhere(
+      (t) => t.organizationId == DemoSandboxEngine.seedOrgId,
+    );
+    final selfMember = engine.members.values.firstWhere(
+      (m) => m.userId == DemoSandboxEngine.memberUser.id,
+    );
+    engine.adjustMemberCredits(
+      orgId: DemoSandboxEngine.seedOrgId,
+      memberId: selfMember.id,
+      creditType: CreditType.ptCredit,
+      delta: 5,
+      reason: 'PT test grant',
+      idempotencyKey: 'pt-grant-parity',
+    );
+    for (var d = 0; d <= 6; d++) {
+      engine.trainerAvailabilities.add(
+        TrainerAvailabilityModel(
+          id: 'ta-parity-$d',
+          organizationId: DemoSandboxEngine.seedOrgId,
+          branchId: trainer.homeBranchId,
+          trainerId: trainer.id,
+          weekday: d,
+          startTime: '08:00:00',
+          endTime: '18:00:00',
+        ),
+      );
+    }
+    final slot = DateTime.now().toUtc().add(const Duration(days: 4));
+    final ptStart = DateTime.utc(slot.year, slot.month, slot.day, 3, 0);
+    engine.currentUser = DemoSandboxEngine.memberUser;
+    final ptOutcome = engine.bookPtSession(
+      orgId: DemoSandboxEngine.seedOrgId,
+      branchId: trainer.homeBranchId,
+      trainerId: trainer.id,
+      memberId: selfMember.id,
+      startsAt: ptStart,
+      endsAt: ptStart.add(const Duration(hours: 1)),
+      creditCost: 99,
+      idempotencyKey: 'pt-cost-parity',
+    );
+    expect(ptOutcome.creditCost, trainer.defaultCreditCost);
+  });
+
+  testWidgets(
+    'OrgSettingsDialog exposes SQL-valid business_type values and saves updates',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final container = ProviderContainer(
+        overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(authControllerProvider.future);
+      await container
+          .read(authControllerProvider.notifier)
+          .signInWithEmail(email: 'owner@ritma.demo', password: 'RitmaDemo1!');
+      final authed =
+          container.read(authControllerProvider).asData!.value
+              as AuthenticatedSession;
+      final ownerWs = authed.workspaces.firstWhere(
+        (w) => w.roleCode == 'org_owner',
+      );
+      container.read(activeWorkspaceProvider.notifier).select(ownerWs);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: ProfileScreen())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Org Settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Organization Settings'), findsOneWidget);
+      await tester.tap(find.text('Hybrid (Gym + Studio)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Traditional Gym').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final updated = await container.read(activeOrganizationProvider.future);
+      expect(updated?.businessType, 'traditional_gym');
     },
   );
 }
