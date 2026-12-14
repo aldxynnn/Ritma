@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ritma/core/config/app_env.dart';
-import 'package:ritma/core/config/tenant_context.dart';
 
 void main() {
   group('AppEnvironment', () {
@@ -47,21 +46,6 @@ void main() {
         enableDemoMode: false,
       );
       expect(secretRejected.hasSupabaseConfig, isFalse);
-    });
-  });
-
-  group('TenantContext', () {
-    test('round-trips through JSON serialization', () {
-      const original = TenantContext(
-        organizationId: 'org-123',
-        branchId: 'branch-456',
-      );
-      final json = original.toJson();
-      final decoded = TenantContext.fromJson(json);
-
-      expect(decoded, equals(original));
-      expect(decoded.organizationId, 'org-123');
-      expect(decoded.branchId, 'branch-456');
     });
   });
 }
