@@ -92,11 +92,13 @@ abstract final class RitmaTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      fontFamily: 'Manrope',
       scaffoldBackgroundColor: colorScheme.surface,
       visualDensity: visualDensity,
       textTheme: RitmaTypography.buildTextTheme(colorScheme),
       extensions: <ThemeExtension<dynamic>>[statusColors],
       appBarTheme: AppBarTheme(
+        toolbarHeight: 68,
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
         elevation: 0,
@@ -158,8 +160,16 @@ abstract final class RitmaTheme {
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colorScheme.surfaceContainerHighest,
-        indicatorColor: colorScheme.primaryContainer,
-        selectedIconTheme: IconThemeData(color: colorScheme.onPrimaryContainer),
+        indicatorColor: RitmaColors.electricLime,
+        selectedLabelTextStyle: TextStyle(
+          fontWeight: FontWeight.w800,
+          color: colorScheme.onSurface,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontWeight: FontWeight.w500,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        selectedIconTheme: const IconThemeData(color: RitmaColors.obsidian),
         unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
       ),
       snackBarTheme: SnackBarThemeData(

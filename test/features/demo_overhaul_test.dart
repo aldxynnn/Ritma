@@ -88,6 +88,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(themeModeProvider), ThemeMode.dark);
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch to light theme'));
       await tester.pumpAndSettle();
       expect(container.read(themeModeProvider), ThemeMode.light);

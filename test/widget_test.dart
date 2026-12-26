@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ritma/app/app.dart';
@@ -68,7 +69,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Lands on SignInScreen with Demo Sandbox banner
+      // The tour provides direct access to the sign-in form.
+      expect(find.text('Explore spaces'), findsOneWidget);
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
       expect(find.text('Sign In'), findsOneWidget);
       expect(find.textContaining('DEMO SANDBOX MODE'), findsOneWidget);
 
@@ -118,6 +122,90 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Tour on a phone opens both views and keeps the member route available',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+          child: const RitmaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tapText(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await tapText('Explore spaces');
+      await tapText('View equipment');
+      expect(find.text('At the rack'), findsOneWidget);
+      await tapText('Room view');
+      expect(find.text('Gym floor'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close preview'));
+      await tester.pumpAndSettle();
+      await tester.dragFrom(const Offset(180, 224), const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await tapText('View from reformer');
+      expect(find.text('From the reformer'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close preview'));
+      await tester.pumpAndSettle();
+      await tapText('Try demo');
+      await tapText('Member');
+      expect(find.text('Digital Access Pass'), findsOneWidget);
+      await tapText('Schedule');
+      expect(find.text('Class Schedule'), findsOneWidget);
+      expect(find.text('Book Class'), findsWidgets);
+      await tester.tap(find.text('Space preview').first);
+      await tester.pumpAndSettle();
+      expect(find.text('From the reformer'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close preview'));
+      await tester.pumpAndSettle();
+      expect(find.text('Book Class'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'Keyboard navigation and auth links work at tablet width with reduced motion',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(840, 620));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+          child: const RitmaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('View equipment'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Explore spaces'), findsOneWidget);
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Password Recovery'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to Sign In'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Join RITMA'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign In'), findsOneWidget);
+    },
+  );
+
   testWidgets('Dark theme renders SignInScreen cleanly without overflow', (
     tester,
   ) async {
@@ -135,6 +223,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
     expect(find.text('RITMA'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
   });

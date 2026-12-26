@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/ritma_spacing.dart';
+import 'ritma_brand.dart';
 import 'ritma_surface_badge.dart';
 
 class RitmaNavDestination {
@@ -97,6 +98,7 @@ class RitmaResponsiveScaffold extends StatelessWidget {
                   children: [
                     NavigationRail(
                       extended: isExpanded,
+                      scrollable: true,
                       minExtendedWidth: 224,
                       selectedIndex: safeIndex,
                       onDestinationSelected: onSelectIndex,
@@ -104,34 +106,12 @@ class RitmaResponsiveScaffold extends StatelessWidget {
                           ? Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: RitmaSpacing.sm,
-                                vertical: RitmaSpacing.sm,
+                                vertical: RitmaSpacing.lg,
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: RitmaSpacing.xs),
-                                      Text(
-                                        'RITMA',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(letterSpacing: 1.5),
-                                      ),
-                                    ],
-                                  ),
+                                  const RitmaBrand(size: 23),
                                   if (railHeader != null) ...[
                                     const SizedBox(height: RitmaSpacing.sm),
                                     railHeader!,

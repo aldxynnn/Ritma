@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/theme/ritma_status_colors.dart';
-import '../../../core/widgets/ritma_surface_badge.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_session_state.dart';
+import 'auth_layout.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -96,146 +96,107 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final theme = Theme.of(context);
     final statusColors = context.statusColors;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back to Sign In',
-          onPressed: _backToSignIn,
-        ),
-        title: const Text('Create Account'),
-      ),
-      body: SafeArea(
+    return AuthLayout(
+      backLabel: 'Back to Sign In',
+      onBack: _backToSignIn,
+      photo: ClubImages.gym,
+      child: Form(
+        key: _formKey,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const RitmaSurfaceBadge(),
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(RitmaSpacing.lg),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(RitmaSpacing.lg),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'Join RITMA',
-                                style: theme.textTheme.headlineSmall,
-                              ),
-                              const SizedBox(height: RitmaSpacing.xs),
-                              Text(
-                                'Create your identity to manage fitness clubs or claim your member pass.',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: RitmaSpacing.lg),
-                              if (_statusMessage != null) ...[
-                                Container(
-                                  padding: const EdgeInsets.all(
-                                    RitmaSpacing.sm,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _isConfirmationNotice
-                                        ? statusColors.infoBg
-                                        : theme.colorScheme.error.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                    borderRadius: BorderRadius.circular(
-                                      RitmaRadius.md,
-                                    ),
-                                    border: Border.all(
-                                      color: _isConfirmationNotice
-                                          ? statusColors.infoFg
-                                          : theme.colorScheme.error,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    _statusMessage!,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: _isConfirmationNotice
-                                          ? statusColors.infoFg
-                                          : theme.colorScheme.error,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: RitmaSpacing.md),
-                              ],
-                              TextFormField(
-                                controller: _nameController,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  labelText: 'Full Name',
-                                  prefixIcon: Icon(Icons.person_outline),
-                                ),
-                                validator: (v) => (v?.trim().length ?? 0) < 2
-                                    ? 'Enter your full name.'
-                                    : null,
-                              ),
-                              const SizedBox(height: RitmaSpacing.md),
-                              TextFormField(
-                                controller: _emailController,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  labelText: 'Email',
-                                  prefixIcon: Icon(Icons.mail_outline),
-                                ),
-                                validator: (v) {
-                                  final val = v?.trim() ?? '';
-                                  return val.isEmpty || !val.contains('@')
-                                      ? 'Enter a valid email.'
-                                      : null;
-                                },
-                              ),
-                              const SizedBox(height: RitmaSpacing.md),
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: true,
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) {
-                                  if (!_submitting) {
-                                    _submit();
-                                  }
-                                },
-                                decoration: const InputDecoration(
-                                  labelText: 'Password (min 6 chars)',
-                                  prefixIcon: Icon(Icons.lock_outline),
-                                ),
-                                validator: (v) => (v?.length ?? 0) < 6
-                                    ? 'Minimum 6 characters required.'
-                                    : null,
-                              ),
-                              const SizedBox(height: RitmaSpacing.lg),
-                              FilledButton(
-                                onPressed: _submitting ? null : _submit,
-                                child: _submitting
-                                    ? const SizedBox(
-                                        height: 20,
-                                        width: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Text('Create Account'),
-                              ),
-                              const SizedBox(height: RitmaSpacing.xs),
-                              TextButton(
-                                onPressed: _submitting ? null : _backToSignIn,
-                                child: const Text('Back to Sign In'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+            Text('Join RITMA', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: RitmaSpacing.xs),
+            Text(
+              'Create your identity to manage fitness clubs or claim your member pass.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: RitmaSpacing.lg),
+            if (_statusMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(RitmaSpacing.sm),
+                decoration: BoxDecoration(
+                  color: _isConfirmationNotice
+                      ? statusColors.infoBg
+                      : theme.colorScheme.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(RitmaRadius.md),
+                  border: Border.all(
+                    color: _isConfirmationNotice
+                        ? statusColors.infoFg
+                        : theme.colorScheme.error,
+                  ),
+                ),
+                child: Text(
+                  _statusMessage!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _isConfirmationNotice
+                        ? statusColors.infoFg
+                        : theme.colorScheme.error,
                   ),
                 ),
               ),
+              const SizedBox(height: RitmaSpacing.md),
+            ],
+            TextFormField(
+              controller: _nameController,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Full Name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              validator: (v) =>
+                  (v?.trim().length ?? 0) < 2 ? 'Enter your full name.' : null,
+            ),
+            const SizedBox(height: RitmaSpacing.md),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.mail_outline),
+              ),
+              validator: (v) {
+                final val = v?.trim() ?? '';
+                return val.isEmpty || !val.contains('@')
+                    ? 'Enter a valid email.'
+                    : null;
+              },
+            ),
+            const SizedBox(height: RitmaSpacing.md),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) {
+                if (!_submitting) {
+                  _submit();
+                }
+              },
+              decoration: const InputDecoration(
+                labelText: 'Password (min 6 chars)',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
+              validator: (v) => (v?.length ?? 0) < 6
+                  ? 'Minimum 6 characters required.'
+                  : null,
+            ),
+            const SizedBox(height: RitmaSpacing.lg),
+            FilledButton(
+              onPressed: _submitting ? null : _submit,
+              child: _submitting
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Create Account'),
+            ),
+            const SizedBox(height: RitmaSpacing.xs),
+            TextButton(
+              onPressed: _submitting ? null : _backToSignIn,
+              child: const Text('Back to Sign In'),
             ),
           ],
         ),

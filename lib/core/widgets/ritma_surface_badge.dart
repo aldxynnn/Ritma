@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_env_provider.dart';
+import '../theme/ritma_colors.dart';
 import '../theme/ritma_spacing.dart';
-import '../theme/ritma_status_colors.dart';
 
 /// Displays an explicit, unmistakable banner whenever non-production Demo
 /// Sandbox mode is active without live Supabase credentials.
@@ -20,7 +20,6 @@ class RitmaSurfaceBadge extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final status = context.statusColors;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -28,7 +27,7 @@ class RitmaSurfaceBadge extends ConsumerWidget {
         vertical: RitmaSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: status.warningBg,
+        color: RitmaColors.obsidian,
         border: Border(
           bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
         ),
@@ -36,14 +35,19 @@ class RitmaSurfaceBadge extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.science_outlined, size: 16, color: status.warningFg),
+          const Icon(
+            Icons.science_outlined,
+            size: 16,
+            color: RitmaColors.electricLime,
+          ),
           const SizedBox(width: RitmaSpacing.xs),
           Flexible(
             child: Text(
-              'DEMO SANDBOX MODE — Local in-memory preview (not connected to live Supabase)',
+              'DEMO SANDBOX MODE   /   Local data only',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: status.warningFg,
-                fontWeight: FontWeight.w600,
+                color: RitmaColors.electricLime,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
               ),
               textAlign: TextAlign.center,
             ),

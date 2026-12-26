@@ -2,6 +2,7 @@ import '../../features/auth/domain/workspace_context.dart';
 
 /// Centralized route paths and surface helpers for RITMA.
 abstract final class AppRoutes {
+  static const String tour = '/';
   static const String setup = '/setup';
 
   static const String signIn = '/auth/sign-in';

@@ -27,13 +27,17 @@ class RitmaMetricTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(RitmaRadius.md),
       side: BorderSide(
         color: highlighted
-            ? accent.withValues(alpha: 0.6)
+            ? theme.colorScheme.primary.withValues(alpha: .26)
             : theme.colorScheme.outline,
-        width: highlighted ? 1.25 : 1,
       ),
     );
-
     return Card(
+      color: highlighted
+          ? Color.alphaBlend(
+              accent.withValues(alpha: .055),
+              theme.colorScheme.surfaceContainerHighest,
+            )
+          : null,
       shape: cardShape,
       child: Padding(
         padding: const EdgeInsets.all(RitmaSpacing.md),
@@ -46,13 +50,16 @@ class RitmaMetricTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (icon != null) ...[
-                  const SizedBox(width: RitmaSpacing.xs),
+                  const SizedBox(width: 4),
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
@@ -84,6 +91,8 @@ class RitmaMetricTile extends StatelessWidget {
               child: Text(
                 value,
                 style: theme.textTheme.headlineSmall?.copyWith(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
                   color: highlighted ? accent : theme.colorScheme.onSurface,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),

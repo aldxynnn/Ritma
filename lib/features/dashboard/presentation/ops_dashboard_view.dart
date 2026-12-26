@@ -7,6 +7,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/utils/ritma_timezone.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/ritma_metric_tile.dart';
 import '../../../core/widgets/ritma_page_container.dart';
 import '../../../core/widgets/ritma_section_header.dart';
@@ -69,191 +70,172 @@ class LiveOpsDashboardView extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(RitmaSpacing.md),
+              Reveal(
+                child: ClubPanel(
+                  photo: ClubImages.gym,
+                  shade: .5,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: RitmaSpacing.xs,
-                        runSpacing: RitmaSpacing.xs,
-                        children: [
-                          const RitmaStatusPill(
-                            label: 'Operations Console',
-                            icon: Icons.analytics_outlined,
-                            tone: RitmaPillTone.lime,
-                          ),
-                          if (workspace != null)
-                            RitmaStatusPill(
-                              label: branchFilterLabel,
-                              icon: Icons.location_on_outlined,
-                            ),
-                          if (workspace != null)
-                            RitmaStatusPill(
-                              label: workspace.roleDisplayName,
-                              icon: Icons.badge_outlined,
-                            ),
-                        ],
+                      const RitmaStatusPill(
+                        label: 'Operations Console',
+                        icon: Icons.analytics_outlined,
+                        tone: RitmaPillTone.lime,
                       ),
-                      const SizedBox(height: RitmaSpacing.sm),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: RitmaSpacing.sm,
-                        runSpacing: RitmaSpacing.xs,
-                        children: [
-                          Text(
-                            workspace?.organizationName ??
-                                'Operations Dashboard',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (canExport)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: RitmaSpacing.xs,
-                                  ),
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => showModalBottomSheet<void>(
-                                      context: context,
-                                      isScrollControlled: true,
-                                      builder: (_) => ReportExportSheet(
-                                        branchId: scopedOrgBranch,
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.download_outlined,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Export Report'),
-                                  ),
-                                ),
-                              IconButton(
-                                tooltip: 'Refresh KPIs',
-                                onPressed: () {
-                                  ref.invalidate(operationalMetricsProvider);
-                                  ref.invalidate(branchVisitsProvider);
-                                  ref.invalidate(classSessionsProvider);
-                                },
-                                icon: const Icon(Icons.refresh),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      if (workspace != null &&
-                          workspace.branchId == null &&
-                          branches.isNotEmpty) ...[
-                        const SizedBox(height: RitmaSpacing.sm),
-                        SizedBox(
-                          width: 320,
-                          child: DropdownButtonFormField<String?>(
-                            key: ValueKey(
-                              'dash-branch-${selectedBranchFilter ?? 'all'}',
-                            ),
-                            initialValue: selectedBranchFilter,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Dashboard Branch Scope',
-                              isDense: true,
-                              prefixIcon: Icon(Icons.filter_alt_outlined),
-                            ),
-                            items: [
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('All Branches (Org-Wide)'),
-                              ),
-                              ...branches.map(
-                                (b) => DropdownMenuItem<String?>(
-                                  value: b.id,
-                                  child: Text(
-                                    '${b.name} (${b.code})',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: (val) => ref
-                                .read(dashboardBranchFilterProvider.notifier)
-                                .setBranch(val),
+                      const SizedBox(height: 24),
+                      Text(
+                        DateFormat('EEEE, d MMMM').format(
+                          RitmaTimezone.toOrgWallClock(
+                            DateTime.now(),
+                            branches
+                                    .where((b) => b.id == scopedOrgBranch)
+                                    .firstOrNull
+                                    ?.timezone ??
+                                org?.timezone,
                           ),
                         ),
-                      ],
-                      const SizedBox(height: RitmaSpacing.sm),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: RitmaSpacing.sm,
-                        runSpacing: RitmaSpacing.sm,
-                        children: [
-                          SegmentedButton<int>(
-                            segments: const [
-                              ButtonSegment<int>(
-                                value: 7,
-                                label: Text('7 Days'),
-                              ),
-                              ButtonSegment<int>(
-                                value: 30,
-                                label: Text('30 Days'),
-                              ),
-                            ],
-                            selected: <int>{windowDays},
-                            onSelectionChanged: (selection) {
-                              if (selection.isNotEmpty) {
-                                ref
-                                    .read(dashboardWindowDaysProvider.notifier)
-                                    .setWindow(selection.first);
-                              }
-                            },
-                          ),
-                          if (workspace != null)
-                            Wrap(
-                              spacing: RitmaSpacing.xs,
-                              runSpacing: RitmaSpacing.xs,
-                              children: [
-                                if (workspace.hasPermission('checkin.perform'))
-                                  FilledButton.tonalIcon(
-                                    onPressed: () =>
-                                        context.go(AppRoutes.opsCheckIn),
-                                    icon: const Icon(
-                                      Icons.qr_code_scanner,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Desk Check-In'),
-                                  ),
-                                if (workspace.hasPermission(
-                                      'schedule.manage',
-                                    ) ||
-                                    workspace.hasPermission('booking.read'))
-                                  OutlinedButton.icon(
-                                    onPressed: () =>
-                                        context.go(AppRoutes.opsSchedule),
-                                    icon: const Icon(
-                                      Icons.event_note_outlined,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Class Schedule'),
-                                  ),
-                                if (workspace.hasPermission('member.read'))
-                                  OutlinedButton.icon(
-                                    onPressed: () =>
-                                        context.go(AppRoutes.opsMembers),
-                                    icon: const Icon(
-                                      Icons.people_outline,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Member Directory'),
-                                  ),
-                              ],
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
                             ),
-                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        [
+                          branchFilterLabel,
+                          if (workspace != null) workspace.organizationName,
+                        ].join('  /  '),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: Colors.white),
                       ),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 12,
+                spacing: 12,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.start,
+                    spacing: 4,
+                    children: [
+                      if (canExport)
+                        OutlinedButton.icon(
+                          onPressed: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) =>
+                                ReportExportSheet(branchId: scopedOrgBranch),
+                          ),
+                          icon: const Icon(Icons.download_outlined, size: 18),
+                          label: const Text('Export Report'),
+                        ),
+                      IconButton(
+                        tooltip: 'Refresh KPIs',
+                        onPressed: () {
+                          ref.invalidate(operationalMetricsProvider);
+                          ref.invalidate(branchVisitsProvider);
+                          ref.invalidate(classSessionsProvider);
+                        },
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  if (workspace != null &&
+                      workspace.branchId == null &&
+                      branches.isNotEmpty)
+                    SizedBox(
+                      width: 320,
+                      child: DropdownButtonFormField<String?>(
+                        key: ValueKey(
+                          'dash-branch-${selectedBranchFilter ?? 'all'}',
+                        ),
+                        initialValue: selectedBranchFilter,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Dashboard Branch Scope',
+                          isDense: true,
+                          prefixIcon: Icon(Icons.filter_alt_outlined),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All Branches (Org-Wide)'),
+                          ),
+                          ...branches.map(
+                            (b) => DropdownMenuItem<String?>(
+                              value: b.id,
+                              child: Text(
+                                '${b.name} (${b.code})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) => ref
+                            .read(dashboardBranchFilterProvider.notifier)
+                            .setBranch(val),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: RitmaSpacing.sm,
+                runSpacing: RitmaSpacing.sm,
+                children: [
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment<int>(value: 7, label: Text('7 Days')),
+                      ButtonSegment<int>(value: 30, label: Text('30 Days')),
+                    ],
+                    selected: <int>{windowDays},
+                    onSelectionChanged: (selection) {
+                      if (selection.isNotEmpty) {
+                        ref
+                            .read(dashboardWindowDaysProvider.notifier)
+                            .setWindow(selection.first);
+                      }
+                    },
+                  ),
+                  if (workspace != null)
+                    Wrap(
+                      spacing: RitmaSpacing.xs,
+                      runSpacing: RitmaSpacing.xs,
+                      children: [
+                        if (workspace.hasPermission('checkin.perform'))
+                          FilledButton.icon(
+                            onPressed: () => context.go(AppRoutes.opsCheckIn),
+                            icon: const Icon(Icons.qr_code_scanner, size: 18),
+                            label: const Text('Desk Check-In'),
+                          ),
+                        if (workspace.hasPermission('schedule.manage') ||
+                            workspace.hasPermission('booking.read'))
+                          OutlinedButton.icon(
+                            onPressed: () => context.go(AppRoutes.opsSchedule),
+                            icon: const Icon(
+                              Icons.event_note_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Class Schedule'),
+                          ),
+                        if (workspace.hasPermission('member.read'))
+                          OutlinedButton.icon(
+                            onPressed: () => context.go(AppRoutes.opsMembers),
+                            icon: const Icon(Icons.people_outline, size: 18),
+                            label: const Text('Member Directory'),
+                          ),
+                      ],
+                    ),
+                ],
               ),
               const SizedBox(height: RitmaSpacing.md),
               AsyncStateView<OperationalMetricsModel>(

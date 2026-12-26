@@ -103,6 +103,10 @@ To preview the UI locally without live Supabase credentials (non-production buil
 flutter run --dart-define=ENABLE_DEMO_MODE=true
 ```
 
+For a browser preview, run `flutter run -d chrome --dart-define=ENABLE_DEMO_MODE=true`. Start at `/` and scroll, swipe, or use the arrow keys to explore the gym and studio. Select the **+** marker or the view button to switch perspectives and zoom. The images are illustrative and do not represent any particular branch or reserved spot.
+
+In the local sandbox, choose **Try demo → Club team → Organization Owner** for the dashboard or **Try demo → Member → Schedule** for the class previews. Refreshing the browser resets local data. **Sign In** still opens the regular login form at `/auth/sign-in`.
+
 > **Security Note:** Never place `SUPABASE_SERVICE_ROLE_KEY` or private signing keys in `env/*.json` or commit `.env` files.
 
 ### Quality Verification Commands

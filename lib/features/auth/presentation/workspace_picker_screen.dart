@@ -6,6 +6,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/ritma_section_header.dart';
 import '../../../core/widgets/ritma_status_pill.dart';
 import '../../../core/widgets/ritma_surface_badge.dart';
@@ -83,7 +84,7 @@ class _WorkspacePickerScreenState extends ConsumerState<WorkspacePickerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Select Workspace'),
+        title: const Text('Select Workspace', overflow: TextOverflow.ellipsis),
         actions: [
           const ThemeModeToggleButton(),
           IconButton(
@@ -120,50 +121,69 @@ class _WorkspacePickerScreenState extends ConsumerState<WorkspacePickerScreen> {
                     .toList();
 
                 return SingleChildScrollView(
-                  padding: const EdgeInsets.all(RitmaSpacing.lg),
+                  padding: EdgeInsets.all(
+                    MediaQuery.sizeOf(context).width < 500 ? 14 : 24,
+                  ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
+                      constraints: const BoxConstraints(maxWidth: 850),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: RitmaSpacing.sm,
-                            runSpacing: RitmaSpacing.xs,
-                            children: [
-                              Text(
-                                'Signed in as ${session.profile.fullName.isNotEmpty ? session.profile.fullName : session.user.email}',
-                                style: Theme.of(context).textTheme.bodyMedium,
+                          Reveal(
+                            child: ClubPanel(
+                              photo: ClubImages.gym,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const RitmaBrand(size: 20, onPhoto: true),
+                                  const SizedBox(height: 22),
+                                  Text(
+                                    'Choose your workspace',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall
+                                        ?.copyWith(color: Colors.white),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Signed in as ${session.profile.fullName.isNotEmpty ? session.profile.fullName : session.user.email}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(color: Colors.white),
+                                  ),
+                                ],
                               ),
-                              FilledButton.icon(
-                                onPressed: () async {
-                                  final orgId =
-                                      await showModalBottomSheet<String>(
-                                        context: context,
-                                        isScrollControlled: true,
-                                        builder: (_) =>
-                                            const CreateOrganizationSheet(),
-                                      );
-                                  if (orgId != null && context.mounted) {
-                                    final ws = ref.read(
-                                      activeWorkspaceProvider,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final orgId =
+                                    await showModalBottomSheet<String>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      builder: (_) =>
+                                          const CreateOrganizationSheet(),
                                     );
-                                    if (ws != null) {
-                                      context.go(
-                                        AppRoutes.defaultRouteForWorkspace(ws),
-                                      );
-                                    }
+                                if (orgId != null && context.mounted) {
+                                  final ws = ref.read(activeWorkspaceProvider);
+                                  if (ws != null) {
+                                    context.go(
+                                      AppRoutes.defaultRouteForWorkspace(ws),
+                                    );
                                   }
-                                },
-                                icon: const Icon(
-                                  Icons.add_business_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Create Organization'),
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.add_business_outlined,
+                                size: 18,
                               ),
-                            ],
+                              label: const Text('Create Organization'),
+                            ),
                           ),
                           const SizedBox(height: RitmaSpacing.lg),
                           if (session.workspaces.isEmpty) ...[
@@ -348,7 +368,13 @@ class _WorkspaceCard extends StatelessWidget {
                     : Theme.of(context).colorScheme.secondaryContainer,
                 child: Icon(
                   isOps
-                      ? Icons.admin_panel_settings_outlined
+                      ? switch (workspace.roleCode) {
+                          'org_owner' => Icons.domain_outlined,
+                          'instructor' => Icons.event_available,
+                          'branch_manager' => Icons.storefront_outlined,
+                          'trainer' => Icons.fitness_center,
+                          _ => Icons.admin_panel_settings_outlined,
+                        }
                       : Icons.badge_outlined,
                   color: isOps
                       ? Theme.of(context).colorScheme.onPrimaryContainer

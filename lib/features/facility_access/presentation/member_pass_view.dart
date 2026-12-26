@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/ritma_metric_tile.dart';
 import '../../../core/widgets/ritma_page_container.dart';
 import '../../../core/widgets/ritma_section_header.dart';
@@ -68,33 +69,29 @@ class MemberPassView extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(RitmaRadius.lg),
-                  side: BorderSide(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.45),
-                    width: 1.25,
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(RitmaSpacing.lg),
+              Reveal(
+                child: ClubPanel(
+                  photo: ClubImages.rack,
+                  shade: .65,
+                  padding: MediaQuery.sizeOf(context).width < 500 ? 14 : 26,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Wrap(
-                        spacing: RitmaSpacing.xs,
-                        runSpacing: RitmaSpacing.xs,
+                      const Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        runSpacing: 12,
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const RitmaStatusPill(
+                          RitmaBrand(onPhoto: true, size: 22),
+                          RitmaStatusPill(
                             label: 'Digital Access Pass',
                             icon: Icons.qr_code_2_outlined,
                             tone: RitmaPillTone.lime,
                           ),
-                          RitmaStatusPill(label: workspace.organizationName),
-                          RitmaStatusPill(label: workspace.scopeLabel),
                         ],
                       ),
-                      const SizedBox(height: RitmaSpacing.md),
+                      const SizedBox(height: 20),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final wide = constraints.maxWidth >= 680;
@@ -111,6 +108,18 @@ class MemberPassView extends ConsumerWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
+                                      Text(
+                                        workspace.organizationName,
+                                        style: theme.textTheme.headlineSmall
+                                            ?.copyWith(color: Colors.white),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        workspace.scopeLabel,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(color: Colors.white70),
+                                      ),
+                                      const SizedBox(height: 14),
                                       Wrap(
                                         spacing: RitmaSpacing.xs,
                                         runSpacing: RitmaSpacing.xs,
@@ -203,7 +212,9 @@ class MemberPassView extends ConsumerWidget {
                                   const SizedBox(height: RitmaSpacing.sm),
                                   Text(
                                     'Valid for ${pass.ttlSeconds}s • Expires at $expFmt',
-                                    style: theme.textTheme.bodySmall,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: Colors.white,
+                                    ),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: RitmaSpacing.sm),
@@ -213,6 +224,10 @@ class MemberPassView extends ConsumerWidget {
                                     runSpacing: RitmaSpacing.xs,
                                     children: [
                                       FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: Colors.white,
+                                          foregroundColor: Colors.black,
+                                        ),
                                         onPressed: () => ref.invalidate(
                                           memberQrPassProvider,
                                         ),
@@ -223,6 +238,13 @@ class MemberPassView extends ConsumerWidget {
                                         label: const Text('Rotate QR'),
                                       ),
                                       OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          backgroundColor: Colors.black54,
+                                          foregroundColor: Colors.white,
+                                          side: const BorderSide(
+                                            color: Colors.white38,
+                                          ),
+                                        ),
                                         onPressed: () async {
                                           await Clipboard.setData(
                                             ClipboardData(text: pass.token),
@@ -261,9 +283,9 @@ class MemberPassView extends ConsumerWidget {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              walletSection,
-                              const SizedBox(height: RitmaSpacing.md),
                               qrSection,
+                              const SizedBox(height: RitmaSpacing.md),
+                              walletSection,
                             ],
                           );
                         },
