@@ -8,6 +8,10 @@
 
 ## 1. Flagship Live Showcase Environment (`RITMA Atelier & Athletic`)
 
+For a walkthrough without a cloud login, open [the sample demo](https://ritma-pi.vercel.app/demo) or select **Try local demo without signing in** on the hosted login page. Choose **Club team** or **Member**. This tab uses temporary sample data and skips Supabase initialization. Reloading clears the sample session. Use **Exit demo and sign in** to return to the cloud login.
+
+The availability workflow checks Auth and the read-only `ritma_health` RPC four times daily. It uses the project's URL and public client key from the GitHub Actions secrets `RITMA_API_URL` and `RITMA_PUBLIC_API_KEY`. It never logs in or reads member records. Inspect [workflow runs](https://github.com/aldxynnn/Ritma/actions/workflows/availability.yml) if cloud access fails. If the project is paused, resume it in Supabase and run the workflow manually to verify recovery.
+
 The live Supabase Cloud project is populated additively (without disturbing any prior test organizations) via [`scripts/seed_cloud_demo.mjs`](../scripts/seed_cloud_demo.mjs):
 
 - **Organization:** `RITMA Atelier & Athletic` (`USD`, `Asia/Jakarta`, hybrid gym + boutique studio)

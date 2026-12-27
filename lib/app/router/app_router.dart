@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_env_provider.dart';
 import '../../core/logging/app_logger.dart';
 import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/domain/auth_session_state.dart';
@@ -42,6 +43,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final path = state.uri.path;
       final mode = ref.read(appModeProvider);
+      final preview = ref.read(appEnvProvider).localPreview;
+      if (path == '/demo' && !preview) return AppRoutes.tour;
+      if (preview && path.startsWith('/auth')) return '/demo';
 
       if (mode == AppMode.unconfigured) {
         return path == AppRoutes.setup ? null : AppRoutes.setup;
@@ -56,7 +60,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      final isAuthRoute = path.startsWith('/auth') || path == AppRoutes.tour;
+      final isAuthRoute =
+          path.startsWith('/auth') || path == AppRoutes.tour || path == '/demo';
       if (authAsync.hasError && !authAsync.isLoading) {
         return isAuthRoute ? null : AppRoutes.signIn;
       }
@@ -96,6 +101,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: <RouteBase>[
+      GoRoute(path: '/demo', builder: (context, state) => const ClubTour()),
       GoRoute(
         path: AppRoutes.tour,
         builder: (context, state) => const ClubTour(),

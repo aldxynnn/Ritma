@@ -30,6 +30,45 @@ void main() {
     enableDemoMode: true,
   );
 
+  testWidgets('Hosted preview opens sample workspaces without a cloud client', (
+    tester,
+  ) async {
+    const cloud = AppEnv(
+      environment: AppEnvironment.dev,
+      appName: 'RITMA',
+      supabaseUrl: 'https://example.supabase.co',
+      supabaseAnonKey: 'anon-key',
+      enableDebugLogging: false,
+      enableDemoMode: false,
+    );
+    expect(cloud.forWebEntry(Uri.parse('/auth/sign-in')), same(cloud));
+    final preview = cloud.forWebEntry(Uri.parse('https://example.org/demo'));
+    expect(preview.hasSupabaseConfig, isFalse);
+    expect(preview.supabaseAnonKey, isEmpty);
+    final container = ProviderContainer(
+      overrides: [appEnvProvider.overrideWithValue(preview)],
+    );
+    addTearDown(container.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 740);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.platformDispatcher.defaultRouteNameTestValue = '/demo';
+    addTearDown(
+      tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const RitmaApp()),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(appModeProvider), AppMode.demoSandbox);
+    expect(find.text('Choose your demo'), findsOneWidget);
+    await tester.tap(find.text('Member'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digital Access Pass'), findsOneWidget);
+    expect(find.byTooltip('Exit demo and sign in'), findsOneWidget);
+  });
+
   testWidgets('Unconfigured env routes honestly to BackendSetupScreen', (
     tester,
   ) async {

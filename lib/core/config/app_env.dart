@@ -32,6 +32,7 @@ class AppEnv {
     required this.supabaseAnonKey,
     required this.enableDebugLogging,
     required this.enableDemoMode,
+    this.localPreview = false,
   });
 
   factory AppEnv.fromDartDefines() {
@@ -76,6 +77,22 @@ class AppEnv {
   final String supabaseAnonKey;
   final bool enableDebugLogging;
   final bool enableDemoMode;
+  final bool localPreview;
+
+  /// The hosted showcase can start a separate in-memory session before
+  /// Supabase initializes. Never switch an existing cloud session in place.
+  AppEnv forWebEntry(Uri uri) {
+    if (isProduction || !hasSupabaseConfig || uri.path != '/demo') return this;
+    return AppEnv(
+      environment: environment,
+      appName: appName,
+      supabaseUrl: '',
+      supabaseAnonKey: '',
+      enableDebugLogging: false,
+      enableDemoMode: true,
+      localPreview: true,
+    );
+  }
 
   bool get isProduction => environment == AppEnvironment.prod;
   bool get hasSupabaseConfig =>

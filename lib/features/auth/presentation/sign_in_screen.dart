@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../app/url_strategy_stub.dart'
+    if (dart.library.js_interop) '../../../app/url_strategy_web.dart';
 import '../../../core/config/app_env_provider.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../application/auth_providers.dart';
@@ -221,6 +224,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ),
             ],
             if (showShowcaseAccounts && mode == AppMode.supabase) ...[
+              if (kIsWeb)
+                TextButton.icon(
+                  onPressed: openLocalDemo,
+                  icon: const Icon(Icons.play_circle_outline, size: 18),
+                  label: const Text('Try local demo without signing in'),
+                ),
               const SizedBox(height: RitmaSpacing.md),
               const Divider(),
               const SizedBox(height: RitmaSpacing.xs),

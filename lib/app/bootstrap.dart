@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,7 +14,8 @@ import 'url_strategy_stub.dart'
 /// environment config, and optional Supabase client) before mounting [RitmaApp]
 /// inside the same Zone to prevent Flutter Web binding zone mismatches.
 Future<void> bootstrap({AppEnv? envOverride}) async {
-  final env = envOverride ?? AppEnv.fromDartDefines();
+  final config = envOverride ?? AppEnv.fromDartDefines();
+  final env = kIsWeb ? config.forWebEntry(Uri.base) : config;
   AppLogger.initialize(enableDebugLogging: env.enableDebugLogging);
   final log = AppLogger.named('bootstrap');
 

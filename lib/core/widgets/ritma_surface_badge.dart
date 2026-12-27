@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/url_strategy_stub.dart'
+    if (dart.library.js_interop) '../../app/url_strategy_web.dart';
 import '../config/app_env_provider.dart';
 import '../theme/ritma_colors.dart';
 import '../theme/ritma_spacing.dart';
@@ -51,7 +53,9 @@ class RitmaSurfaceBadge extends ConsumerWidget {
           const SizedBox(width: RitmaSpacing.xs),
           Flexible(
             child: Text(
-              'DEMO SANDBOX MODE   /   Local data only',
+              env.localPreview
+                  ? 'LOCAL DEMO  /  Sample data only'
+                  : 'DEMO SANDBOX MODE   /   Local data only',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: RitmaColors.electricLime,
                 fontWeight: FontWeight.w700,
@@ -61,6 +65,16 @@ class RitmaSurfaceBadge extends ConsumerWidget {
               textAlign: TextAlign.center,
             ),
           ),
+          if (env.localPreview)
+            const IconButton(
+              tooltip: 'Exit demo and sign in',
+              onPressed: openCloudLogin,
+              icon: Icon(
+                Icons.logout,
+                color: RitmaColors.electricLime,
+                size: 18,
+              ),
+            ),
         ],
       ),
     );

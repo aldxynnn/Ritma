@@ -36,6 +36,7 @@ void main() {
       );
       expect(configured.hasSupabaseConfig, isTrue);
       expect(configured.isProduction, isTrue);
+      expect(configured.forWebEntry(Uri.parse('/demo')), same(configured));
 
       const secretRejected = AppEnv(
         environment: AppEnvironment.dev,

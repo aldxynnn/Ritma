@@ -1,0 +1,29 @@
+name: RITMA availability
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+
+permissions: {}
+
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Supabase Auth and database API
+        env:
+          API_URL: ${{ secrets.RITMA_API_URL }}
+          PUBLIC_KEY: ${{ secrets.RITMA_PUBLIC_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe() {
+            curl --fail --silent --show-error --max-time 12 --retry 2 --retry-all-errors \
+              --header "apikey: $PUBLIC_KEY" "$API_URL/$1"
+          }
+          probe auth/v1/health | jq -e '.version | length > 0' >/dev/null
+          echo "Auth is responding"
+          probe rest/v1/rpc/ritma_health | jq -e '. == true' >/dev/null
+          echo "Database RPC is responding"

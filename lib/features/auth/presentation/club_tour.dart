@@ -10,6 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../app/url_strategy_stub.dart'
+    if (dart.library.js_interop) '../../../app/url_strategy_web.dart';
+import '../../../core/config/app_env_provider.dart';
 import '../../../core/theme/ritma_colors.dart';
 import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/space_view.dart';
@@ -140,6 +143,16 @@ class _ClubTourState extends ConsumerState<ClubTour>
             _hold = Timer(const Duration(seconds: 3), _playLeg);
           }
         });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(appEnvProvider).localPreview) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tryDemo();
+      });
+    }
   }
 
   @override
@@ -535,7 +548,9 @@ class _ClubTourState extends ConsumerState<ClubTour>
         const SizedBox(width: 18),
       ],
       OutlinedButton.icon(
-        onPressed: () => context.go(AppRoutes.signIn),
+        onPressed: ref.read(appEnvProvider).localPreview
+            ? openCloudLogin
+            : () => context.go(AppRoutes.signIn),
         style: OutlinedButton.styleFrom(
           shape: const StadiumBorder(),
           side: const BorderSide(color: Colors.white54),
