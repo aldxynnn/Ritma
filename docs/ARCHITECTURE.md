@@ -36,12 +36,15 @@ RITMA adopts a **Modular Monolith** architecture on both client (feature-first F
 | **Supabase Storage** | Member photos, org logos, class cover media | **Adopted (Milestone 2+)** | Bucket policies enforce tenant-scoped paths (`org_id/...`) and signed URLs for private member photos |
 | **Supabase Edge Functions** | External webhooks & secret-bearing integrations | **Adopted only when justified** | Reserved for QR HMAC signing secrets (if kept outside SQL), payment gateway webhooks (Phase 2), and push notification dispatch (Phase 2). Avoid using Edge Functions for simple CRUD already handled by PostgREST + RLS |
 
-### 2.3 Supporting Infrastructure
+### 2.3 Interactive 3D Web Layer & Supporting Infrastructure
 
 | Technology | Role | Decision |
 |---|---|---|
+| **Three.js `0.188` + GSAP `3.15` + WebGL2** | Scroll-driven 3D club walkthrough on Web (`tour/`, `web/walk/`) | **Adopted** (`HtmlElementView` canvas; automatic photo fallback on non-WebGL2, native mobile, and reduced motion) |
+| **Blender Cycles (`bpy 5.2.1`) + `gltfpack` + `sharp`** | Offline diffuse GI lightmap baking (`cycles.webp`), reflection probe (`probe.webp`), Meshopt GLB (`hardware.glb`) | **Adopted** (pre-built artifacts committed in `web/walk/`, 2.42 MiB total; zero runtime/CI Blender dependency) |
+| **Vercel (`vercel.json`, `scripts/vercel_build.sh`)** | Primary web hosting, versioned immutable asset paths, HTML5 SPA rewrites | **Adopted** (`https://ritma-pi.vercel.app`) |
+| **GitHub Actions** | Automated CI (`dart format`, `flutter analyze`, `flutter test`, `npm run tour:test`) & 4×/day Supabase availability monitoring | **Adopted** (`.github/workflows/ci.yml`, `.github/workflows/availability.yml`) |
 | **Firebase Cloud Messaging (FCM)** | Push notifications (waitlist promotion, reminders) | **Deferred to Phase 2** |
-| **GitHub Actions** | Automated CI (`dart format`, `flutter analyze`, `flutter test`) | **Adopted (`.github/workflows/ci.yml`)** |
 
 ---
 
@@ -52,11 +55,11 @@ lib/
 ├── main.dart                     # Thin entrypoint invoking bootstrap()
 ├── app/                          # App-wide composition root
 │   ├── app.dart                  # MaterialApp.router, ThemeMode
-│   ├── bootstrap.dart            # Logging, global error capture, ProviderScope
-│   └── router/                   # GoRouter shells (/member/* vs /ops/*) & guards
+│   ├── bootstrap.dart            # Logging, URL strategy, global error capture, ProviderScope
+│   └── router/                   # GoRouter shells (/, /demo, /member/*, /ops/*) & guards
 ├── core/                         # Domain-agnostic shared primitives
-│   ├── config/                   # AppEnv (--dart-define & prod/dev secret guard)
-│   ├── demo/                     # DemoSandboxEngine (opt-in non-prod in-memory parity engine)
+│   ├── config/                   # AppEnv (--dart-define, /demo localPreview, secret guard)
+│   ├── demo/                     # DemoSandboxEngine (in-memory SQL-parity sandbox)
 │   ├── errors/                   # AppFailure (Freezed sealed union), ErrorMapper
 │   ├── export/                   # Cross-platform CSV exporter (io / web)
 │   ├── logging/                  # AppLogger (package:logging)
@@ -64,11 +67,11 @@ lib/
 │   ├── repository/               # BaseRepository error-mapping guard
 │   ├── result/                   # Result<T> (Success / Failure)
 │   ├── state/                    # RitmaSync cross-feature invalidation bus
-│   ├── theme/                    # Editorial Kinetic tokens, light/dark themes
+│   ├── theme/                    # Editorial Kinetic tokens (Anton/Manrope), light/dark themes
 │   ├── utils/                    # PostgREST filter escaping & IANA timezone helpers
-│   └── widgets/                  # Shared primitives (AsyncStateView, RitmaResponsiveScaffold)
+│   └── widgets/                  # Shared primitives (RitmaBrand, ClubPanel, SpaceView, RitmaResponsiveScaffold)
 └── features/                     # Isolated vertical feature modules
-    ├── auth/                     # Sign-in, profile, multi-role workspace switcher
+    ├── auth/                     # 3D ClubTour, WalkView bridge, AuthLayout, sign-in/up, profile, workspace picker
     ├── organizations/            # Org, branch, room, staff invitations, audit logs
     ├── members/                  # Directory, profiles, status transitions, claim flow
     ├── packages/                 # Catalog, entitlement rules, subscriptions, credit ledger
@@ -78,6 +81,8 @@ lib/
     ├── payments/                 # Payment ledger, manual recorded refunds
     ├── operations_extras/        # Equipment assets, maintenance tickets, DB-trigger notifications
     └── dashboard/                # Owner/Branch Manager KPIs & CSV report exports
+tour/                             # Three.js WebGL2 renderer, GSAP dolly, geometry, GLSL3 shaders, Node tests
+web/walk/                         # Pre-built club.js bundle, Meshopt hardware.glb, Cycles lightmap & CC0 textures
 ```
 
 ### Four Separated Domain Engines
@@ -88,8 +93,9 @@ lib/
 
 ### Architectural Decisions & Trade-Offs
 1. **PostgreSQL Row Level Security (RLS) + `SECURITY DEFINER` RPCs instead of a custom middleware API:** Enforces tenant isolation (`organization_id`, `branch_id`) directly in PostgreSQL so client queries cannot leak cross-organization rows while multi-table mutations stay ACID. Trade-off: policy and RPC verification requires dedicated database tests (`supabase/tests/01`–`05`).
-2. **Separated `Supabase*Repository` vs. `DemoSandboxEngine` behind domain repository interfaces:** Enables offline widget tests and opt-in sandbox demos (`ENABLE_DEMO_MODE=true`) without external accounts, while production repositories execute directly against Supabase. Trade-off: business invariants (idempotency conflicts, class-scoped entitlements, FIFO grant debits, timezone handling) must stay synchronized across SQL and Dart.
-3. **Explicit compile-time key guard (`AppEnv.hasSupabaseConfig`):** Flutter bundles embed `--dart-define` values in client artifacts; `AppEnv` explicitly rejects `sb_secret_` service-role keys client-side so privileged enforcement rests solely on RLS and `SECURITY DEFINER` checks.
+2. **Separated `Supabase*Repository` vs. `DemoSandboxEngine` behind domain repository interfaces:** Enables offline widget tests, local development without credentials (`ENABLE_DEMO_MODE=true`), and the hosted `/demo` cloud-independent preview (`AppEnv.forWebEntry`) while production repositories execute directly against Supabase. Trade-off: business invariants (idempotency conflicts, class-scoped entitlements, FIFO grant debits, timezone handling) must stay synchronized across SQL and Dart.
+3. **Hybrid Offline Cycles Baking + Three.js WebGL2 inside Flutter Web:** Embeds a WebGL2 `<canvas>` via `HtmlElementView` (`walk_view_web.dart`) driven by Flutter's single `AnimationController`, using pre-baked Blender Cycles irradiance (`cycles.webp`) to achieve architectural lighting without heavy runtime shadow maps. Trade-off: 3D rendering is WebGL2-only; native mobile, reduced-motion, and WebGL-fallback environments render the layered photographic tour (`walk_view_stub.dart`).
+4. **Explicit compile-time key guard (`AppEnv.hasSupabaseConfig`):** Flutter bundles embed `--dart-define` values in client artifacts; `AppEnv` and `scripts/vercel_build.sh` explicitly reject `sb_secret_` / `service_role` keys client-side so privileged enforcement rests solely on RLS and `SECURITY DEFINER` checks.
 
 ### Layer Responsibilities Inside Each Feature
 Each feature follows up to four clear layers (omitting empty layers to avoid unnecessary boilerplate):

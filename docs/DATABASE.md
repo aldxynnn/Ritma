@@ -1,6 +1,6 @@
 # RITMA — Database Architecture & Schema Specification
 
-**Database Engine:** PostgreSQL 15+ (via Supabase)  
+**Database Engine:** PostgreSQL 17 (via Supabase)  
 **Primary Keys:** `uuid` (`gen_random_uuid()`)  
 **Timestamps:** `timestamptz` (UTC everywhere; display converted via branch/organization IANA timezone)  
 **Money Representation:** Integer minor units (`amount_minor bigint`) + ISO-4217 `currency_code text`
@@ -99,3 +99,4 @@ All multi-table state mutations execute via hardened `SECURITY DEFINER` PostgreS
 10. `get_session_roster(p_org_id, p_session_id)`, `book_class_session(p_org_id, p_session_id, p_member_id, p_idempotency_key)`, `cancel_class_booking(p_org_id, p_booking_id, p_reason)`, `cancel_class_session(p_org_id, p_session_id, p_reason)`, `mark_class_attendance(p_org_id, p_booking_id, p_attendance_status)`
 11. `get_operational_dashboard_metrics(p_org_id, p_branch_id, p_window_days)`
 12. `book_pt_session(p_org_id, p_branch_id, p_trainer_id, p_member_id, p_starts_at, p_ends_at, p_credit_cost, p_idempotency_key)` & `complete_pt_session(p_org_id, p_pt_session_id, p_notes)`
+13. `ritma_health()` — Unprivileged read-only `SECURITY INVOKER` probe (`SET search_path = ''`, granted to `anon`) returning `true` without table access, used by `.github/workflows/availability.yml` (`20261227073723_ritma_availability_probe.sql`)
