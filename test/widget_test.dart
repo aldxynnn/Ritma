@@ -181,13 +181,17 @@ void main() {
       double position() => tester
           .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
           .value!;
-      Future<void> wheel(double delta) async {
+      Future<void> signal(double delta) async {
         await tester.sendEventToBinding(
           PointerScrollEvent(
             position: const Offset(240, 215),
             scrollDelta: Offset(0, delta),
           ),
         );
+      }
+
+      Future<void> wheel(double delta) async {
+        await signal(delta);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
         await tester.pumpAndSettle();
@@ -222,6 +226,20 @@ void main() {
       expect(position(), greaterThan(floor));
       await wheel(100);
       expect(position(), greaterThan(floor + .04));
+      // Multiple events in a single display frame must preserve the distance.
+      final beforeBurst = position();
+      await signal(100);
+      await signal(100);
+      await signal(100);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final moving = position();
+      expect(moving, greaterThan(beforeBurst + .05));
+      await signal(-50);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(position(), lessThan(moving));
     },
   );
 

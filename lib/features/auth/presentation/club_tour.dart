@@ -69,11 +69,22 @@ class _ClubTourState extends ConsumerState<ClubTour>
   bool _guided = false;
   int _index = 0;
   Timer? _settle;
+  int? _wheelFrame;
+  double _pendingScroll = 0;
+
+  void _cancelWheel() {
+    final id = _wheelFrame;
+    if (id != null) WidgetsBinding.instance.cancelFrameCallbackWithId(id);
+    _wheelFrame = null;
+    _pendingScroll = 0;
+  }
+
   Duration? _lastReducedScroll;
 
   @override
   void dispose() {
     _settle?.cancel();
+    _cancelWheel();
     _travel.dispose();
     super.dispose();
   }
@@ -85,6 +96,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
 
   void _move(double target, {bool guided = false}) {
     _settle?.cancel();
+    _cancelWheel();
     _guided = guided;
     _target = target.clamp(0.0, 2.0);
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -92,7 +104,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
       return;
     }
     final distance = (_target - _travel.value).abs();
-    final duration = guided ? (500 + distance * 2750).round() : 340;
+    final duration = guided ? (500 + distance * 2750).round() : 180;
     _travel.animateTo(
       _target,
       duration: Duration(milliseconds: duration),
@@ -120,13 +132,23 @@ class _ClubTourState extends ConsumerState<ClubTour>
       }
       return;
     }
-    // A wheel tick interrupts a guided walk at the current camera position.
-    final origin = _guided ? _travel.value : _target;
-    _move(origin + (delta / 1460).clamp(-.19, .19));
-    _settle = Timer(
-      const Duration(milliseconds: 270),
-      () => _snapNearby(delta),
-    );
+    // Merge trackpad bursts into one update per frame. Reverse from the
+    // visible position so momentum never carries the user the wrong way.
+    _settle?.cancel();
+    if (_pendingScroll * delta < 0) _pendingScroll = 0;
+    _pendingScroll += (delta / 1460).clamp(-.19, .19);
+    _wheelFrame ??= WidgetsBinding.instance.scheduleFrameCallback((_) {
+      _wheelFrame = null;
+      if (!mounted) return;
+      final step = _pendingScroll;
+      final reversing = (_target - _travel.value) * step < 0;
+      final origin = _guided || reversing ? _travel.value : _target;
+      _move(origin + step);
+      _settle = Timer(
+        const Duration(milliseconds: 210),
+        () => _snapNearby(step),
+      );
+    });
   }
 
   void _snapNearby(double direction) {
@@ -141,6 +163,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
 
   void _beginDrag(DragStartDetails details) {
     _settle?.cancel();
+    _cancelWheel();
     _travel.stop();
     _distance = 0;
     _dragOrigin = _target = _travel.value;
@@ -296,7 +319,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
                               Colors.black54,
                               Colors.transparent,
                               Colors.black.withValues(
-                                alpha: portrait ? .58 : .03,
+                                alpha: portrait ? .13 : .03,
                               ),
                               Colors.black87,
                             ],
@@ -304,6 +327,23 @@ class _ClubTourState extends ConsumerState<ClubTour>
                           ),
                         ),
                       ),
+                      if (portrait)
+                        _atStop(
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Color(0x95000000),
+                                  Color(0xAE000000),
+                                ],
+                                stops: [.26, .61, 1],
+                              ),
+                            ),
+                          ),
+                        ),
                       SafeArea(
                         child: Padding(
                           padding: EdgeInsets.symmetric(
@@ -471,7 +511,33 @@ class _ClubTourState extends ConsumerState<ClubTour>
         _scenes.length.toString().padLeft(2, '0'),
         style: _small.copyWith(color: Colors.white70),
       ),
-      const Spacer(),
+      if (!compact) const Spacer(),
+      if (compact &&
+          MediaQuery.sizeOf(context).width >= 340 &&
+          MediaQuery.textScalerOf(context).scale(10) <= 12 &&
+          !MediaQuery.disableAnimationsOf(context)) ...[
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _index == 2 ? Icons.south : Icons.north,
+                    size: 14,
+                    color: _lime,
+                  ),
+                  const SizedBox(width: 5),
+                  Text('SWIPE', style: _small.copyWith(fontSize: 10)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ] else if (compact)
+        const Spacer(),
       if (!compact) ...[
         TextButton.icon(
           onPressed: () => _step(1),
