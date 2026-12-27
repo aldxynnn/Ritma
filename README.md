@@ -103,7 +103,9 @@ To preview the UI locally without live Supabase credentials (non-production buil
 flutter run --dart-define=ENABLE_DEMO_MODE=true
 ```
 
-For a browser preview, run `flutter run -d chrome --dart-define=ENABLE_DEMO_MODE=true`. Start at `/` and scroll, swipe, or use the arrow keys to explore the gym and studio. Select the **+** marker or the view button to switch perspectives and zoom. The images are illustrative and do not represent any particular branch or reserved spot.
+For a browser preview, run `flutter run -d chrome --dart-define=ENABLE_DEMO_MODE=true`. Start at `/` and scroll or drag to walk through reception, the gym floor and the studio. Reverse direction to walk back. **Explore spaces** and the arrow keys guide you to the next stop. Scrolling takes control of the camera at any point. Select the **+** marker or the view button to switch perspectives and zoom.
+
+The interactive 3D tour runs locally in WebGL 2. Other platforms and browsers without WebGL 2 use a layered photo tour. Reduced motion skips the camera movement. The spaces are illustrative and do not represent a particular branch or reserved spot.
 
 In the local sandbox, choose **Try demo → Club team → Organization Owner** for the dashboard or **Try demo → Member → Schedule** for the class previews. Refreshing the browser resets local data. **Sign In** still opens the regular login form at `/auth/sign-in`.
 

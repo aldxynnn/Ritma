@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -164,6 +165,63 @@ void main() {
       await tester.tap(find.byTooltip('Close preview'));
       await tester.pumpAndSettle();
       expect(find.text('Book Class'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'Wheel input scrubs the walk continuously in both directions and interrupts a guided walk',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+          child: const RitmaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      double position() => tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value!;
+      Future<void> wheel(double delta) async {
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: const Offset(240, 215),
+            scrollDelta: Offset(0, delta),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+      }
+
+      final start = position();
+      await wheel(100);
+      final tick = position();
+      expect(tick, greaterThan(start));
+      expect(tick, lessThan(.2));
+      await wheel(100);
+      final secondTick = position();
+      expect(secondTick, greaterThan(tick));
+      await wheel(100);
+      expect(position(), greaterThan(secondTick));
+      await wheel(-100);
+      expect(position(), closeTo(secondTick, .001));
+      // The last step toward the entrance settles onto the opening panel.
+      await wheel(-100);
+      expect(position(), start);
+      await tester.tap(find.text('Explore spaces'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1400));
+      final midway = position();
+      expect(midway, inInclusiveRange(.15, .45));
+      await wheel(-100);
+      expect(position(), lessThan(midway));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      final floor = position();
+      await wheel(100);
+      expect(position(), greaterThan(floor));
+      await wheel(100);
+      expect(position(), greaterThan(floor + .04));
     },
   );
 

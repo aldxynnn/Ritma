@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -11,6 +12,7 @@ import '../../../core/theme/ritma_colors.dart';
 import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/space_view.dart';
 import '../application/auth_providers.dart';
+import 'walk_view_stub.dart' if (dart.library.js_interop) 'walk_view_web.dart';
 
 const _lime = RitmaColors.electricLime;
 const _small = TextStyle(
@@ -56,31 +58,140 @@ class ClubTour extends ConsumerStatefulWidget {
   ConsumerState<ClubTour> createState() => _ClubTourState();
 }
 
-class _ClubTourState extends ConsumerState<ClubTour> {
-  int _index = 0;
-  Duration? _lastWheel;
+class _ClubTourState extends ConsumerState<ClubTour>
+    with SingleTickerProviderStateMixin {
+  // Whole numbers are stops, fractional values are positions on the same path.
+  late final _travel = AnimationController(vsync: this, upperBound: 2)
+    ..addListener(_trackStop);
+  double _target = 0;
+  double _dragOrigin = 0;
   double _distance = 0;
+  bool _guided = false;
+  int _index = 0;
+  Timer? _settle;
+  Duration? _lastReducedScroll;
 
-  void _go(int target) {
-    if (target != _index) setState(() => _index = target % _scenes.length);
+  @override
+  void dispose() {
+    _settle?.cancel();
+    _travel.dispose();
+    super.dispose();
+  }
+
+  void _trackStop() {
+    final nearest = _travel.value.round();
+    if (_index != nearest) setState(() => _index = nearest);
+  }
+
+  void _move(double target, {bool guided = false}) {
+    _settle?.cancel();
+    _guided = guided;
+    _target = target.clamp(0.0, 2.0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _travel.value = _target.roundToDouble();
+      return;
+    }
+    final distance = (_target - _travel.value).abs();
+    final duration = guided ? (500 + distance * 2750).round() : 340;
+    _travel.animateTo(
+      _target,
+      duration: Duration(milliseconds: duration),
+      curve: guided ? Curves.easeInOutSine : Curves.easeOutCubic,
+    );
+  }
+
+  void _go(int target) =>
+      _move((target % _scenes.length).toDouble(), guided: true);
+
+  void _step(int direction) {
+    final p = _travel.value;
+    _go(direction > 0 ? (p + .04).floor() + 1 : (p - .04).ceil() - 1);
   }
 
   void _wheel(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
-    final previous = _lastWheel;
-    if (previous != null &&
-        event.timeStamp - previous < const Duration(milliseconds: 700)) {
+    final delta = event.scrollDelta.dy;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      final last = _lastReducedScroll;
+      if (last == null ||
+          event.timeStamp - last > const Duration(milliseconds: 350)) {
+        _lastReducedScroll = event.timeStamp;
+        _move(_index + delta.sign);
+      }
       return;
     }
-    _lastWheel = event.timeStamp;
-    _go(_index + event.scrollDelta.dy.sign.toInt());
+    // A wheel tick interrupts a guided walk at the current camera position.
+    final origin = _guided ? _travel.value : _target;
+    _move(origin + (delta / 1460).clamp(-.19, .19));
+    _settle = Timer(
+      const Duration(milliseconds: 270),
+      () => _snapNearby(delta),
+    );
+  }
+
+  void _snapNearby(double direction) {
+    if (!mounted) return;
+    final nearest = _target.roundToDouble();
+    // Never pull a slow wheel gesture back to a stop it just left.
+    if ((nearest - _target) * direction > 0 &&
+        (_target - nearest).abs() < .085) {
+      _move(nearest);
+    }
+  }
+
+  void _beginDrag(DragStartDetails details) {
+    _settle?.cancel();
+    _travel.stop();
+    _distance = 0;
+    _dragOrigin = _target = _travel.value;
+    _guided = false;
+  }
+
+  void _drag(DragUpdateDetails details) {
+    _distance -= details.primaryDelta ?? 0;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      final extent = MediaQuery.sizeOf(context).shortestSide.clamp(380, 840);
+      _target = (_dragOrigin + _distance / extent).clamp(0.0, 2.0);
+      _travel.value = _target;
+    }
   }
 
   void _endDrag(DragEndDetails details) {
-    final speed = details.primaryVelocity ?? 0;
+    final speed = -(details.primaryVelocity ?? 0);
     final motion = speed.abs() > 320 ? speed : _distance;
-    if (motion.abs() > 32) _go(_index - motion.sign.toInt());
+    if (MediaQuery.disableAnimationsOf(context)) {
+      if (motion.abs() > 32) _move(_index + motion.sign);
+    } else if (speed.abs() > 450 || _distance.abs() >= 140) {
+      final stop = motion > 0
+          ? (_dragOrigin + .045).floor() + 1
+          : (_dragOrigin - .045).ceil() - 1;
+      if ((stop - _travel.value) * motion > 0) {
+        _move(stop.toDouble(), guided: true);
+      } else {
+        _snapNearby(motion);
+      }
+    } else {
+      _snapNearby(_distance);
+    }
   }
+
+  Widget _atStop(Widget child) => AnimatedBuilder(
+    animation: _travel,
+    child: child,
+    builder: (context, child) {
+      final p = _travel.value;
+      final distance = (p - p.round()).abs();
+      final opacity =
+          1 -
+          Curves.easeInOut.transform(
+            (distance / (p < .5 ? .085 : .18)).clamp(0.0, 1.0),
+          );
+      return IgnorePointer(
+        ignoring: opacity < .35,
+        child: Opacity(opacity: opacity, child: child),
+      );
+    },
+  );
 
   Future<void> _tryDemo() async {
     final account = await showDialog<String>(
@@ -127,24 +238,26 @@ class _ClubTourState extends ConsumerState<ClubTour> {
             LogicalKeyboardKey.arrowDown,
             LogicalKeyboardKey.pageDown,
           ])
-            SingleActivator(key): () => _go(_index + 1),
+            SingleActivator(key): () => _step(1),
           for (final key in [
             LogicalKeyboardKey.arrowLeft,
             LogicalKeyboardKey.arrowUp,
             LogicalKeyboardKey.pageUp,
           ])
-            SingleActivator(key): () => _go(_index - 1),
+            SingleActivator(key): () => _step(-1),
         },
         child: Focus(
           autofocus: true,
           child: Listener(
             onPointerSignal: _wheel,
+            behavior: HitTestBehavior.opaque,
             child: GestureDetector(
-              onVerticalDragStart: (_) => _distance = 0,
-              onVerticalDragUpdate: (d) => _distance += d.delta.dy,
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: _beginDrag,
+              onVerticalDragUpdate: _drag,
               onVerticalDragEnd: _endDrag,
-              onHorizontalDragStart: (_) => _distance = 0,
-              onHorizontalDragUpdate: (d) => _distance += d.delta.dx,
+              onHorizontalDragStart: _beginDrag,
+              onHorizontalDragUpdate: _drag,
               onHorizontalDragEnd: _endDrag,
               child: LayoutBuilder(
                 builder: (context, box) {
@@ -160,15 +273,17 @@ class _ClubTourState extends ConsumerState<ClubTour> {
                     children: [
                       _background(portrait, reduced),
                       if (!portrait)
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Color(0xB0090A09),
-                                Color(0x63060504),
-                                Colors.transparent,
-                              ],
-                              stops: [0, .36, .68],
+                        _atStop(
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Color(0xB0090A09),
+                                  Color(0x63060504),
+                                  Colors.transparent,
+                                ],
+                                stops: [0, .36, .68],
+                              ),
                             ),
                           ),
                         ),
@@ -199,57 +314,61 @@ class _ClubTourState extends ConsumerState<ClubTour> {
                             children: [
                               _header(compact, sandbox, w),
                               Expanded(
-                                child: Stack(
-                                  children: [
-                                    Align(
-                                      alignment: portrait
-                                          ? const Alignment(-1, .78)
-                                          : Alignment.centerLeft,
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          maxWidth: portrait ? w : w * .53,
-                                          maxHeight: h * .73,
-                                        ),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          alignment: Alignment.centerLeft,
-                                          child: Reveal(
-                                            key: ValueKey(_index),
-                                            child: _TourCopy(
-                                              index: _index,
-                                              width: portrait
-                                                  ? math.min(
-                                                      w - 2 * gutter,
-                                                      510,
-                                                    )
-                                                  : math.min(w * .49, 740),
-                                              onDemo: sandbox ? _tryDemo : null,
-                                              action: _action,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (!portrait && _index != 0)
+                                child: _atStop(
+                                  Stack(
+                                    children: [
                                       Align(
-                                        alignment: _index == 1
-                                            ? const Alignment(.61, -.18)
-                                            : const Alignment(.19, .21),
-                                        child: IconButton.filled(
-                                          tooltip: scene.action,
-                                          style: IconButton.styleFrom(
-                                            backgroundColor: Colors.black45,
-                                            foregroundColor: _lime,
-                                            side: const BorderSide(
-                                              color: Colors.white70,
-                                            ),
-                                            fixedSize: const Size.square(52),
+                                        alignment: portrait
+                                            ? const Alignment(-1, .78)
+                                            : Alignment.centerLeft,
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxWidth: portrait ? w : w * .53,
+                                            maxHeight: h * .73,
                                           ),
-                                          onPressed: _action,
-                                          icon: const Icon(Icons.add),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.centerLeft,
+                                            child: Reveal(
+                                              key: ValueKey(_index),
+                                              child: _TourCopy(
+                                                index: _index,
+                                                width: portrait
+                                                    ? math.min(
+                                                        w - 2 * gutter,
+                                                        510,
+                                                      )
+                                                    : math.min(w * .49, 740),
+                                                onDemo: sandbox
+                                                    ? _tryDemo
+                                                    : null,
+                                                action: _action,
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                  ],
+                                      if (!portrait && _index != 0)
+                                        Align(
+                                          alignment: _index == 1
+                                              ? const Alignment(.61, -.18)
+                                              : const Alignment(.19, .21),
+                                          child: IconButton.filled(
+                                            tooltip: scene.action,
+                                            style: IconButton.styleFrom(
+                                              backgroundColor: Colors.black45,
+                                              foregroundColor: _lime,
+                                              side: const BorderSide(
+                                                color: Colors.white70,
+                                              ),
+                                              fixedSize: const Size.square(52),
+                                            ),
+                                            onPressed: _action,
+                                            icon: const Icon(Icons.add),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               if (h > 440)
@@ -257,7 +376,7 @@ class _ClubTourState extends ConsumerState<ClubTour> {
                                   color: Colors.white30,
                                   height: 32,
                                 ),
-                              _controls(compact, reduced),
+                              _controls(compact),
                             ],
                           ),
                         ),
@@ -327,7 +446,7 @@ class _ClubTourState extends ConsumerState<ClubTour> {
     ],
   );
 
-  Widget _controls(bool compact, bool reduced) => Row(
+  Widget _controls(bool compact) => Row(
     children: [
       Text(
         '0${_index + 1}',
@@ -337,14 +456,10 @@ class _ClubTourState extends ConsumerState<ClubTour> {
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: SizedBox(
           width: compact ? 42 : 108,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: (_index + 1) / _scenes.length),
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 470),
-            curve: Curves.easeOut,
-            builder: (context, value, _) => LinearProgressIndicator(
-              value: value,
+          child: AnimatedBuilder(
+            animation: _travel,
+            builder: (context, _) => LinearProgressIndicator(
+              value: .04 + .96 * _travel.value / 2,
               color: _lime,
               backgroundColor: Colors.white30,
               minHeight: 2,
@@ -359,10 +474,10 @@ class _ClubTourState extends ConsumerState<ClubTour> {
       const Spacer(),
       if (!compact) ...[
         TextButton.icon(
-          onPressed: () => _go(_index + 1),
+          onPressed: () => _step(1),
           style: TextButton.styleFrom(foregroundColor: Colors.white),
           icon: const Icon(Icons.south_rounded, size: 16),
-          label: const Text('SCROLL TO EXPLORE', style: _small),
+          label: const Text('SCROLL TO WALK', style: _small),
         ),
         const Spacer(),
       ],
@@ -376,7 +491,7 @@ class _ClubTourState extends ConsumerState<ClubTour> {
               side: const BorderSide(color: Colors.white54),
               fixedSize: const Size.square(46),
             ),
-            onPressed: () => _go(_index + step),
+            onPressed: () => _step(step),
             icon: Icon(
               step < 0 ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
               size: 21,
@@ -386,28 +501,184 @@ class _ClubTourState extends ConsumerState<ClubTour> {
     ],
   );
 
-  Widget _background(bool portrait, bool reduced) => AnimatedSwitcher(
-    duration: reduced ? Duration.zero : const Duration(milliseconds: 800),
-    layoutBuilder: (child, old) =>
-        Stack(fit: StackFit.expand, children: [...old, ?child]),
-    transitionBuilder: (child, anim) => FadeTransition(
-      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
-      child: ScaleTransition(
-        scale: Tween<double>(
-          begin: 1.12,
-          end: 1,
-        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-        child: child,
-      ),
-    ),
-    child: Image.asset(
+  Widget _background(bool portrait, bool reduced) {
+    final image = Image.asset(
       _scenes[_index].photo,
-      key: ValueKey(_scenes[_index].photo),
       excludeFromSemantics: true,
       fit: BoxFit.cover,
       alignment: Alignment(portrait ? .48 : .15, -.72),
-    ),
+    );
+    if (reduced) return image;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        WalkView(
+          progress: _travel,
+          fallback: _PhotoWalk(progress: _travel, portrait: portrait),
+        ),
+        AnimatedBuilder(
+          animation: _travel,
+          builder: (context, _) {
+            if (_travel.value >= .16) return const SizedBox.shrink();
+            return _Entrance(progress: _travel.value / .16, portrait: portrait);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// The opening campaign is printed across two sliding panels.
+class _Entrance extends StatelessWidget {
+  const _Entrance({required this.progress, required this.portrait});
+  final double progress;
+  final bool portrait;
+  @override
+  Widget build(BuildContext context) {
+    final open = Curves.easeInOutSine.transform(progress);
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final side in [-1, 1])
+            FractionalTranslation(
+              translation: Offset(side * open * .51, 0),
+              child: ClipRect(
+                clipper: _DoorHalf(side),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      ClubImages.training,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      alignment: Alignment(portrait ? .48 : .15, -.72),
+                    ),
+                    if (open > .001)
+                      Center(
+                        child: Container(
+                          width: 8,
+                          height: double.infinity,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Color(0xff201d17),
+                                Color(0xffe7bb83),
+                                Color(0xff201d17),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DoorHalf extends CustomClipper<Rect> {
+  const _DoorHalf(this.side);
+  final int side;
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(
+    side < 0 ? 0 : size.width / 2,
+    0,
+    size.width / 2,
+    size.height,
   );
+  @override
+  bool shouldReclip(_DoorHalf oldClipper) => side != oldClipper.side;
+}
+
+/// Lightweight fallback for non-web builds and devices without WebGL2.
+class _PhotoWalk extends StatelessWidget {
+  const _PhotoWalk({required this.progress, required this.portrait});
+  final Animation<double> progress;
+  final bool portrait;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: progress,
+    builder: (context, _) {
+      final p = progress.value;
+      final transition = Curves.easeInOut.transform(
+        ((p - 1.25) / .38).clamp(0.0, 1.0),
+      );
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (transition < 1)
+            Image.asset(
+              ClubImages.gym,
+              fit: BoxFit.cover,
+              alignment: Alignment(portrait ? .48 : .15, 0),
+            ),
+          if (transition > 0)
+            ClipRect(
+              clipper: _Opening(transition),
+              child: Image.asset(
+                ClubImages.studio,
+                fit: BoxFit.cover,
+                alignment: Alignment(portrait ? .48 : .15, 0),
+              ),
+            ),
+          CustomPaint(painter: _PortalPainter(p)),
+        ],
+      );
+    },
+  );
+}
+
+class _Opening extends CustomClipper<Rect> {
+  const _Opening(this.amount);
+  final double amount;
+  @override
+  Rect getClip(Size size) => Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: size.width * amount,
+    height: size.height,
+  );
+  @override
+  bool shouldReclip(_Opening oldClipper) => oldClipper.amount != amount;
+}
+
+class _PortalPainter extends CustomPainter {
+  const _PortalPainter(this.p);
+  final double p;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final t = p < 1 ? p : p - 1;
+    final alpha = (t / .24).clamp(0.0, 1.0);
+    final paint = Paint();
+    for (var i = 0; i < 3; i++) {
+      final depth = .46 + i * .24 - t;
+      if (depth <= 0) continue;
+      final halfWidth = size.width * .21 / depth;
+      if (halfWidth >= center.dx) continue;
+      for (final side in [-1, 1]) {
+        final edge = center.dx + side * halfWidth;
+        final rect = Rect.fromLTRB(
+          edge - halfWidth * .08,
+          0,
+          edge + halfWidth * .08,
+          size.height,
+        );
+        paint.color = const Color(0xff201b16).withValues(alpha: alpha);
+        canvas.drawRect(rect, paint);
+        paint.color = const Color(0xffffd796).withValues(alpha: alpha);
+        paint.strokeWidth = 1 / depth;
+        canvas.drawLine(Offset(edge, 0), Offset(edge, size.height), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PortalPainter oldDelegate) => oldDelegate.p != p;
 }
 
 class _DemoChooser extends StatelessWidget {

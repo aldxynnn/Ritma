@@ -14,7 +14,7 @@
       ]
     },
     {
-      "source": "/(assets|icons)/(.*)",
+      "source": "/(assets|icons|walk)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -34,7 +34,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|assets-v/|canvaskit/|icons/|flutter_bootstrap\\.js|flutter\\.js|flutter_service_worker\\.js|main\\.dart\\.js|main\\.dart\\.wasm|manifest\\.json|favicon\\.png|version\\.json).*)",
+      "source": "/((?!assets/|assets-v/|walk/|canvaskit/|icons/|flutter_bootstrap\\.js|flutter\\.js|flutter_service_worker\\.js|main\\.dart\\.js|main\\.dart\\.wasm|manifest\\.json|favicon\\.png|version\\.json).*)",
       "destination": "/index.html"
     }
   ]
