@@ -159,33 +159,31 @@ See [docs/walk.md](docs/walk.md) for Blender Cycles bake commands, Poly Haven ma
 ### Platform & Runtime Topology
 
 ```mermaid
-flowchart TB
-    subgraph Client["Flutter 3.47+ Application (Web · Android · iOS)"]
-        TOUR["3D Club Walkthrough<br/>ClubTour + WalkView (Three.js · GSAP · WebGL2)"]
-        ROUTER["GoRouter Role-Isolated Shells<br/>/member/* &amp; /ops/*"]
-        RIVERPOD["Riverpod Providers &amp; Feature Controllers"]
-        REPOS["Domain Repository Interfaces"]
+flowchart LR
+    subgraph App["Flutter 3.47+ Client (Web · Android · iOS)"]
+        TOUR["3D Club Tour<br/>Three.js · GSAP · WebGL2"]
+        SHELLS["GoRouter Shells<br/>/member/* &amp; /ops/*"]
+        STATE["Riverpod + Domain Repos"]
+        TOUR --> SHELLS --> STATE
     end
 
-    subgraph Modes["Execution Backends"]
-        DEMO["Local Demo Engine<br/>DemoSandboxEngine (/demo · In-Memory)"]
-        SB_AUTH["Supabase Auth<br/>JWT &amp; Session Management"]
-        SB_API["PostgREST + PostgreSQL 17 RLS<br/>authz.* Helpers · Composite Tenant FKs"]
-        SB_RPC["SECURITY DEFINER RPCs<br/>QR Verify · FOR UPDATE Booking · Append-Only Ledger"]
+    subgraph Runtime["Execution Backends"]
+        DEMO["Local Demo Engine<br/>DemoSandboxEngine (/demo)"]
+        AUTH["Supabase Auth<br/>JWT Sessions"]
+        PG["PostgreSQL 17 + RLS<br/>SECURITY DEFINER RPCs"]
+        AUTH --> PG
     end
 
-    subgraph Ops["Delivery &amp; Verification"]
-        VERCEL["Vercel Hosting<br/>scripts/vercel_build.sh · Versioned Assets"]
-        CI["GitHub Actions<br/>CI (Flutter + Tour Tests) · Availability Probe (4x/day)"]
+    subgraph Ops["Delivery &amp; Checks"]
+        VERCEL["Vercel Hosting<br/>Versioned Web Assets"]
+        GHA["GitHub Actions<br/>CI + Availability (4x/day)"]
     end
 
-    TOUR --> ROUTER
-    ROUTER --> RIVERPOD --> REPOS
-    REPOS -->|"ENABLE_DEMO_MODE / /demo"| DEMO
-    REPOS -->|"HTTPS + JWT + Idempotency-Key"| SB_AUTH
-    REPOS -->|"HTTPS + JWT"| SB_API --> SB_RPC
-    VERCEL -.->|"Builds &amp; serves Web"| Client
-    CI -.->|"Verifies repo &amp; probes ritma_health"| SB_API
+    STATE -->|"/demo or local sandbox"| DEMO
+    STATE -->|"HTTPS + JWT"| AUTH
+    STATE -->|"PostgREST + RPC"| PG
+    VERCEL -.->|"Deploys Web"| App
+    GHA -.->|"Probes ritma_health"| PG
 ```
 
 ### Feature Layering & Data Flow
