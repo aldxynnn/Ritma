@@ -387,6 +387,46 @@ void main() {
     expect(find.text('Play tour'), findsOneWidget);
   });
 
+  testWidgets('Phone registration keeps fields usable with the keyboard open', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 740);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+        child: const RitmaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> open(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await open(find.text('Sign In'));
+    await open(find.text('Create Account'));
+    expect(find.text('Join RITMA'), findsOneWidget);
+    final password = find.byType(TextField).last;
+    await tester.enterText(password, 'abc');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    await open(find.byTooltip('Show password'));
+    expect(tester.widget<TextField>(password).obscureText, isFalse);
+    await open(find.text('Create Account'));
+    expect(find.text('Minimum 6 characters required.'), findsOneWidget);
+    expect(find.text('Enter your full name.'), findsOneWidget);
+    expect(find.text('Enter a valid email.'), findsOneWidget);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await open(find.text('Back to Sign In'));
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
   testWidgets(
     'Keyboard navigation and auth links work at tablet width with reduced motion',
     (tester) async {

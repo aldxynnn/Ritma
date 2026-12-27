@@ -65,6 +65,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AuthLayout(
+      title: 'Password Recovery',
+      subtitle: _sent ? '' : 'Enter your email to get a password reset link.',
+      headline: 'RESET.',
+      accent: 'REFOCUS.',
       backLabel: 'Back to Sign In',
       onBack: () {
         if (context.canPop()) {
@@ -80,19 +84,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Password Recovery', style: theme.textTheme.headlineSmall),
-            const SizedBox(height: RitmaSpacing.xs),
-            Text(
-              'Enter your account email and we will send a recovery link.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: RitmaSpacing.lg),
-            if (_sent)
+            if (_sent) ...[
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Icon(Icons.mark_email_read_outlined, size: 36),
+              ),
+              const SizedBox(height: 16),
               Text(
-                'If an account exists for ${_emailController.text.trim()}, a password recovery email has been dispatched.',
+                'If an account exists for ${_emailController.text.trim()}, we sent a password reset link.',
                 style: theme.textTheme.bodyMedium,
-              )
-            else ...[
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: () => context.go(AppRoutes.signIn),
+                child: const Text('Back to Sign In'),
+              ),
+            ] else ...[
               if (_errorMessage != null) ...[
                 Text(
                   _errorMessage!,
@@ -105,6 +112,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) {
+                  if (!_submitting) _submit();
+                },
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   prefixIcon: Icon(Icons.mail_outline),
@@ -117,15 +129,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 },
               ),
               const SizedBox(height: RitmaSpacing.md),
-              FilledButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Send Recovery Link'),
+              AuthAction(
+                label: 'Send Recovery Link',
+                busy: _submitting,
+                onSubmit: _submit,
               ),
             ],
           ],

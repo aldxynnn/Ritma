@@ -121,10 +121,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Showcase Demo Accounts (Live Cloud)'), findsOneWidget);
-      expect(
-        find.text('One platform.\nEvery fitness business.'),
-        findsOneWidget,
-      );
+      expect(find.text('BACK IN\nRHYTHM.'), findsOneWidget);
 
       await tester.tap(find.text('Owner (Multi-Role)'));
       await tester.pump();

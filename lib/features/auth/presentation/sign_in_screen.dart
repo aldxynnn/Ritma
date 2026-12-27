@@ -90,6 +90,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final showShowcaseAccounts = !env.isProduction;
 
     return AuthLayout(
+      title: 'Welcome back',
+      subtitle: 'Sign in to your club or workspace.',
+      photo: ClubImages.studio,
+      headline: 'BACK IN',
+      accent: 'RHYTHM.',
       backLabel: 'Back to tour',
       onBack: () => context.go(AppRoutes.tour),
 
@@ -99,15 +104,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Welcome back', style: theme.textTheme.headlineMedium),
-            const SizedBox(height: 6),
-            Text(
-              'Sign in to your club or workspace.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
             if (_errorMessage != null) ...[
               Container(
                 padding: const EdgeInsets.all(RitmaSpacing.sm),
@@ -185,16 +181,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ),
             ),
             const SizedBox(height: RitmaSpacing.sm),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Sign In'),
-            ),
+            AuthAction(label: 'Sign In', busy: _submitting, onSubmit: _submit),
             const SizedBox(height: RitmaSpacing.sm),
             OutlinedButton(
               onPressed: _submitting

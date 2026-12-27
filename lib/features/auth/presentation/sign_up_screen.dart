@@ -22,6 +22,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  bool _obscurePassword = true;
   bool _submitting = false;
   String? _statusMessage;
   bool _isConfirmationNotice = false;
@@ -97,6 +98,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final statusColors = context.statusColors;
 
     return AuthLayout(
+      title: 'Join RITMA',
+      subtitle: 'Create an account to run your club or claim your member pass.',
+      headline: 'FIND YOUR',
+      accent: 'RHYTHM.',
       backLabel: 'Back to Sign In',
       onBack: _backToSignIn,
       photo: ClubImages.gym,
@@ -106,13 +111,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Join RITMA', style: theme.textTheme.headlineSmall),
-            const SizedBox(height: RitmaSpacing.xs),
-            Text(
-              'Create your identity to manage fitness clubs or claim your member pass.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: RitmaSpacing.lg),
             if (_statusMessage != null) ...[
               Container(
                 padding: const EdgeInsets.all(RitmaSpacing.sm),
@@ -140,6 +138,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             ],
             TextFormField(
               controller: _nameController,
+              autofillHints: const [AutofillHints.name],
+              textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'Full Name',
@@ -152,6 +152,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             TextFormField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'Email',
@@ -167,31 +168,38 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             const SizedBox(height: RitmaSpacing.md),
             TextFormField(
               controller: _passwordController,
-              obscureText: true,
+              obscureText: _obscurePassword,
+              autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) {
                 if (!_submitting) {
                   _submit();
                 }
               },
-              decoration: const InputDecoration(
-                labelText: 'Password (min 6 chars)',
-                prefixIcon: Icon(Icons.lock_outline),
+              decoration: InputDecoration(
+                labelText: 'Password',
+                helperText: 'At least 6 characters',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                ),
               ),
               validator: (v) => (v?.length ?? 0) < 6
                   ? 'Minimum 6 characters required.'
                   : null,
             ),
             const SizedBox(height: RitmaSpacing.lg),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Create Account'),
+            AuthAction(
+              label: 'Create Account',
+              busy: _submitting,
+              onSubmit: _submit,
             ),
             const SizedBox(height: RitmaSpacing.xs),
             TextButton(
