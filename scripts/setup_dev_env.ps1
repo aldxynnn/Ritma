@@ -5,7 +5,7 @@ NEVER supply sb_secret_* or service_role keys to Flutter client configuration.
 #>
 
 param(
-  [string]$DefaultProjectUrl = 'https://ysgdtyexzmliidpiiarh.supabase.co'
+  [string]$DefaultProjectUrl = 'https://your-project-ref.supabase.co'
 )
 
 $ErrorActionPreference = 'Stop'
