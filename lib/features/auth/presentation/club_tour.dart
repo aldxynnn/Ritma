@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
@@ -68,6 +69,8 @@ class _ClubTourState extends ConsumerState<ClubTour>
   double _dragOrigin = 0;
   double _distance = 0;
   bool _guided = false;
+  bool _playing = false;
+  Timer? _hold;
   int _index = 0;
   Timer? _settle;
   int? _wheelFrame;
@@ -84,6 +87,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
 
   @override
   void dispose() {
+    _hold?.cancel();
     _settle?.cancel();
     _cancelWheel();
     _travel.dispose();
@@ -95,7 +99,60 @@ class _ClubTourState extends ConsumerState<ClubTour>
     if (_index != nearest) setState(() => _index = nearest);
   }
 
+  void _stopTour() {
+    if (!_playing) return;
+    _hold?.cancel();
+    _travel.stop();
+    _target = _travel.value;
+    _guided = false;
+    setState(() => _playing = false);
+  }
+
+  void _toggleTour() {
+    if (_playing) {
+      _stopTour();
+      return;
+    }
+    _settle?.cancel();
+    _cancelWheel();
+    if (_travel.value >= 2) _travel.value = 0;
+    setState(() => _playing = true);
+    _playLeg();
+  }
+
+  // Share one controller with manual input. TickerFuture.then only runs
+  // for completed legs, so a pause or a scrub cannot resume an old tour.
+  void _playLeg() {
+    _guided = true;
+    _target = _travel.value < 1 ? 1 : 2;
+    final distance = _target - _travel.value;
+    _travel
+        .animateTo(
+          _target,
+          duration: Duration(milliseconds: (distance * 6700).round()),
+          curve: Curves.easeInOutSine,
+        )
+        .then<void>((_) {
+          if (!mounted || !_playing) return;
+          if (_travel.value >= 2) {
+            _stopTour();
+          } else {
+            _hold = Timer(const Duration(seconds: 3), _playLeg);
+          }
+        });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_playing && MediaQuery.disableAnimationsOf(context)) {
+      _stopTour();
+      _travel.value = _target = _travel.value.roundToDouble();
+    }
+  }
+
   void _move(double target, {bool guided = false}) {
+    _stopTour();
     _settle?.cancel();
     _cancelWheel();
     _guided = guided;
@@ -123,6 +180,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
 
   void _wheel(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    _stopTour();
     final delta = event.scrollDelta.dy;
     if (MediaQuery.disableAnimationsOf(context)) {
       final last = _lastReducedScroll;
@@ -163,6 +221,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
   }
 
   void _beginDrag(DragStartDetails details) {
+    _stopTour();
     _settle?.cancel();
     _cancelWheel();
     _travel.stop();
@@ -208,7 +267,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
       final opacity =
           1 -
           Curves.easeInOut.transform(
-            (distance / (p < .5 ? .085 : .18)).clamp(0.0, 1.0),
+            (distance / (p < .5 ? .066 : .18)).clamp(0.0, 1.0),
           );
       return IgnorePointer(
         ignoring: opacity < .35,
@@ -218,6 +277,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
   );
 
   Future<void> _tryDemo() async {
+    _stopTour();
     final account = await showDialog<String>(
       context: context,
       builder: (_) => const _DemoChooser(),
@@ -241,6 +301,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
   }
 
   void _action() {
+    _stopTour();
     if (_index == 0) {
       _go(1);
     } else {
@@ -419,7 +480,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
                                   color: Colors.white30,
                                   height: 32,
                                 ),
-                              _controls(compact),
+                              _controls(compact, w, reduced),
                             ],
                           ),
                         ),
@@ -489,7 +550,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
     ],
   );
 
-  Widget _controls(bool compact) => Row(
+  Widget _controls(bool compact, double width, bool reduced) => Row(
     children: [
       Text(
         '0${_index + 1}',
@@ -498,7 +559,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: SizedBox(
-          width: compact ? 42 : 108,
+          width: compact ? (width < 380 ? 26 : 42) : 108,
           child: AnimatedBuilder(
             animation: _travel,
             builder: (context, _) => LinearProgressIndicator(
@@ -516,7 +577,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
       ),
       if (!compact) const Spacer(),
       if (compact &&
-          MediaQuery.sizeOf(context).width >= 340 &&
+          width >= 380 &&
           MediaQuery.textScalerOf(context).scale(10) <= 12 &&
           !MediaQuery.disableAnimationsOf(context)) ...[
         Expanded(
@@ -550,6 +611,26 @@ class _ClubTourState extends ConsumerState<ClubTour>
         ),
         const Spacer(),
       ],
+      if (!reduced && (width >= 340 || _playing))
+        if (compact)
+          IconButton(
+            onPressed: _toggleTour,
+            tooltip: _playing ? 'Pause tour' : 'Play tour',
+            color: _lime,
+            icon: Icon(
+              _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            ),
+          )
+        else
+          TextButton.icon(
+            onPressed: _toggleTour,
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            icon: Icon(
+              _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: _lime,
+            ),
+            label: Text(_playing ? 'Pause tour' : 'Play tour'),
+          ),
       for (final step in [-1, 1])
         Padding(
           padding: const EdgeInsets.only(left: 8),
@@ -578,92 +659,143 @@ class _ClubTourState extends ConsumerState<ClubTour>
       alignment: Alignment(portrait ? .48 : .15, -.72),
     );
     if (reduced) return image;
-    return WalkView(
-      progress: _travel,
-      fallback: Stack(
-        fit: StackFit.expand,
-        children: [
-          _PhotoWalk(progress: _travel, portrait: portrait),
-          AnimatedBuilder(
-            animation: _travel,
-            builder: (context, _) {
-              if (_travel.value >= .16) return const SizedBox.shrink();
-              return _Entrance(
-                progress: _travel.value / .16,
-                portrait: portrait,
-              );
-            },
-          ),
-        ],
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        WalkView(
+          progress: _travel,
+          fallback: _PhotoWalk(progress: _travel, portrait: portrait),
+        ),
+        _CampaignCover(progress: _travel, portrait: portrait),
+      ],
     );
   }
 }
 
-/// The opening campaign is printed across two sliding panels.
-class _Entrance extends StatelessWidget {
-  const _Entrance({required this.progress, required this.portrait});
-  final double progress;
+/// A single campaign print at rest, with the club already rendering behind it.
+/// The cut follows the slant of the RITMA mark and never crosses the face.
+class _CampaignCover extends StatelessWidget {
+  const _CampaignCover({required this.progress, required this.portrait});
+  final Animation<double> progress;
   final bool portrait;
+
   @override
   Widget build(BuildContext context) {
-    final open = Curves.easeInOutSine.transform(progress);
-    return ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (final side in [-1, 1])
-            FractionalTranslation(
-              translation: Offset(side * open * .51, 0),
-              child: ClipRect(
-                clipper: _DoorHalf(side),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      ClubImages.training,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                      alignment: Alignment(portrait ? .48 : .15, -.72),
+    final photo = Image.asset(
+      ClubImages.training,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      alignment: Alignment(portrait ? .31 : .14, -.72),
+      frameBuilder: (context, child, frame, _) =>
+          frame == null ? const ColoredBox(color: RitmaColors.obsidian) : child,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    return AnimatedBuilder(
+      animation: progress,
+      child: photo,
+      builder: (context, child) {
+        final p = progress.value;
+        if (p >= .205) return const SizedBox.shrink();
+        if (p <= 0) return child!;
+        final t = Curves.easeInOutSine.transform(p / .205);
+        return LayoutBuilder(
+          builder: (context, box) {
+            final size = box.biggest;
+            final slant = math.min(size.height * .16, size.width * .13);
+            final split = size.width * (portrait ? .38 : .5);
+            final edge = Curves.easeOut.transform((p / .05).clamp(0.0, 1.0));
+            return Stack(
+              clipBehavior: Clip.hardEdge,
+              fit: StackFit.expand,
+              children: [
+                for (final side in [-1, 1])
+                  Transform.translate(
+                    offset: Offset(
+                      side *
+                          t *
+                          ((side < 0 ? split : size.width - split) + slant + 4),
+                      0,
                     ),
-                    if (open > .001)
-                      Center(
-                        child: Container(
-                          width: 8,
-                          height: double.infinity,
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Color(0xff201d17),
-                                Color(0xffe7bb83),
-                                Color(0xff201d17),
-                              ],
-                            ),
-                          ),
+                    child: ClipPath(
+                      clipper: _CampaignCut(side, split, slant),
+                      child: CustomPaint(
+                        foregroundPainter: _CutLight(side, split, slant, edge),
+                        child: Transform.scale(
+                          scale: 1 + .075 * t,
+                          child: child,
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }
 
-class _DoorHalf extends CustomClipper<Rect> {
-  const _DoorHalf(this.side);
+class _CampaignCut extends CustomClipper<Path> {
+  const _CampaignCut(this.side, this.split, this.slant);
   final int side;
+  final double split, slant;
+
   @override
-  Rect getClip(Size size) => Rect.fromLTWH(
-    side < 0 ? 0 : size.width / 2,
-    0,
-    size.width / 2,
-    size.height,
-  );
+  Path getClip(Size size) {
+    final outer = side < 0 ? 0.0 : size.width;
+    return Path()
+      ..moveTo(outer, 0)
+      ..lineTo(split + slant, 0)
+      ..lineTo(split - slant, size.height)
+      ..lineTo(outer, size.height)
+      ..close();
+  }
+
   @override
-  bool shouldReclip(_DoorHalf oldClipper) => side != oldClipper.side;
+  bool shouldReclip(_CampaignCut old) =>
+      side != old.side || split != old.split || slant != old.slant;
+}
+
+class _CutLight extends CustomPainter {
+  const _CutLight(this.side, this.split, this.slant, this.strength);
+  final int side;
+  final double split, slant, strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final a = Offset(split + slant, 0);
+    final b = Offset(split - slant, size.height);
+    final spread = math.min(56.0, size.width * .08);
+    final normal = Offset(size.height, 2 * slant);
+    final inner = normal * (side * spread / normal.distance);
+    final paint = Paint()
+      ..shader = ui.Gradient.linear(
+        a,
+        a + inner,
+        [
+          const Color(0xffffe4a8).withValues(alpha: .75 * strength),
+          const Color(0xfff5a44e).withValues(alpha: .19 * strength),
+          Colors.transparent,
+        ],
+        const [0, .11, 1],
+      );
+    canvas.drawRect(Offset.zero & size, paint);
+    canvas.drawLine(
+      a,
+      b,
+      Paint()
+        ..strokeWidth = 3
+        ..color = const Color(0xffffebbf).withValues(alpha: strength),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CutLight old) =>
+      strength != old.strength ||
+      side != old.side ||
+      split != old.split ||
+      slant != old.slant;
 }
 
 /// Lightweight fallback for non-web builds and devices without WebGL2.

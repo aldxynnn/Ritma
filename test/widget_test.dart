@@ -243,6 +243,79 @@ void main() {
     },
   );
 
+  testWidgets('Play tour pauses in place, resumes and yields to touch', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+        child: const RitmaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    double progress() => tester
+        .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+        .value!;
+    Future<void> toggle(String label) async {
+      await tester.tap(find.byTooltip(label));
+      await tester.pump();
+    }
+
+    await toggle('Play tour');
+    await tester.pump(const Duration(milliseconds: 1500));
+    final midway = progress();
+    expect(midway, inExclusiveRange(.04, .2));
+    await toggle('Pause tour');
+    await tester.pump(const Duration(seconds: 10));
+    expect(progress(), midway);
+    await toggle('Play tour');
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pump();
+    expect(find.text('View equipment'), findsOneWidget);
+    await toggle('Pause tour');
+    await tester.pump(const Duration(seconds: 5));
+    expect(progress(), closeTo(.52, .001));
+    await toggle('Play tour');
+    await tester.pump(const Duration(seconds: 2));
+    final moving = progress();
+    await tester.dragFrom(const Offset(180, 240), const Offset(0, 65));
+    await tester.pumpAndSettle();
+    expect(progress(), lessThan(moving));
+    expect(find.byTooltip('Play tour'), findsOneWidget);
+    await toggle('Play tour');
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(progress(), 1);
+    expect(find.byTooltip('Play tour'), findsOneWidget);
+  });
+
+  testWidgets('Guided tour waits on the gym floor and ends at the studio', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 768));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+        child: const RitmaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play tour'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('View equipment'), findsOneWidget);
+    expect(find.text('Pause tour'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('View from reformer'), findsOneWidget);
+    expect(find.text('Play tour'), findsOneWidget);
+  });
+
   testWidgets(
     'Keyboard navigation and auth links work at tablet width with reduced motion',
     (tester) async {
@@ -263,6 +336,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(find.text('View equipment'), findsOneWidget);
+      expect(find.text('Play tour'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(find.text('Explore spaces'), findsOneWidget);

@@ -1,5 +1,11 @@
 # RITMA web walkthrough
 
+## Opening and guided playback
+
+The first frame uses the existing athlete photograph. During the first 0.205 of the 0–2 journey, Flutter opens two diagonal panels over the live scene. The camera initially looks down the centre of the aisle. Keep its initial heading and lateral offset aligned with the entrance when editing `tour/dolly.mjs`. The glass starts moving at 0.132. Both the photo and the doors follow the same progress value on reverse scroll.
+
+Explore spaces moves to the next stop. Play tour uses a slower pace and holds at the strength bay for three seconds before continuing to the studio. Pause, wheel, drag and manual navigation interrupt playback and cancel any pending transition. Reduced motion skips the animated cover and guided playback.
+
 Flutter owns input, progress and navigation. The renderer in `tour/index.mjs` exposes `window.ritmaWalk(canvas)` and returns draw and dispose methods. The progress values 0, 1 and 2 correspond to the entrance, strength bay and reformer studio. The paused GSAP timeline in `tour/dolly.mjs` uses that progress directly. Three.js renders the camera path, sliding glass and timber doors, hardware and the changing reflection. Reduced motion uses still photographs. When WebGL2 is unavailable or the context is lost, the Flutter photo tour remains usable.
 
 The compiled JS, compressed GLB and maps are checked into `web/walk`. A Flutter build requires neither Blender nor a local Node install. To edit the renderer, run these commands from the repository root.
@@ -39,6 +45,6 @@ To repack the maps, save each source's 1K JPEG diffuse, OpenGL normal and roughn
 
 The tour draws on movement, asset arrival and resize. The 3D buffer is capped at 1.55 million pixels on large screens or 840,000 on small screens. Slow frames lower only the 3D resolution while moving. Small screens and slower devices skip the extra floor reflection pass during motion. A detailed frame is restored after 175 ms of inactivity. Flutter controls keep their native resolution.
 
-To compare against an existing preview in `build/web`, build with `flutter build web --release --no-web-resources-cdn --dart-define=ENABLE_DEMO_MODE=true --output "$PWD/build/hybrid"` and serve that separate folder on another local port.
+To keep earlier previews in `build/web` and `build/hybrid`, build with `flutter build web --release --no-web-resources-cdn --dart-define=ENABLE_DEMO_MODE=true --output "$PWD/build/reveal"` and serve that separate folder on another local port.
 
 Try the release build at desktop and phone widths. Scroll slowly, reverse partway, pass through the studio threshold and check that the reflections track the camera. Disable animations to check the static scenes. Browser emulation checks layout only. Measure GPU performance on the intended devices.

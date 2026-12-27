@@ -36,6 +36,11 @@ for (const aspect of [16 / 9, 390 / 844]) {
         pose.exposure,
       ];
       const path = [];
+      // At the centre of the photo split the entry must be framed head-on.
+      seek(0.105, aspect);
+      assert.ok(Math.abs(camera.position.x) < 0.025);
+      assert.equal(Math.abs(camera.rotation.y), 0);
+      assert.equal(pose.entry, 0);
       let previous = -Infinity;
       for (let i = 0; i <= 400; i++) {
         seek(i / 200, aspect);

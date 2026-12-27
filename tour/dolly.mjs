@@ -9,7 +9,7 @@ export function makeDolly() {
   const track = gsap.timeline({ paused: true });
   track
     .to(pose, { rail: 1, duration: 2, ease: 'none' }, 0)
-    .to(pose, { entry: 1.34, duration: 0.255, ease: 'power2.inOut' }, 0.074)
+    .to(pose, { entry: 1.34, duration: 0.26, ease: 'power2.inOut' }, 0.132)
     .to(pose, { arrival: 0, duration: 0.41, ease: 'sine.inOut' }, 0)
     .to(pose, { exposure: 1.02, duration: 0.32, ease: 'sine.inOut' }, 0.275)
     .to(pose, { desk: 1, duration: 0.21, ease: 'sine.inOut' }, 0.285)
@@ -21,8 +21,8 @@ export function makeDolly() {
     .to(pose, { landing: 1, duration: 0.395, ease: 'sine.inOut' }, 1.605);
   const route = new CatmullRomCurve3(
     [
-      [-1.52, 1.57, -5.45],
-      [-0.55, 1.55, -2.64],
+      [0, 1.57, -5.94],
+      [0, 1.55, -3.62],
       [0, 1.54, 0.4],
       [0.14, 1.56, 3.7],
       [-0.24, 1.52, 7.05],
@@ -45,18 +45,16 @@ export function makeDolly() {
     const walking = (1 - arrival) * (1 - landing);
     // Step right in the studio to reveal the front carriage without
     // placing the wall sign under the desktop headline.
-    const x =
-      point.x * (1 - 0.97 * tall * arrival) +
-      0.52 * (1 - tall) * landing +
-      0.014 * walking * Math.sin(phase);
+    // The split in the campaign and the joint between the glass panels
+    // share a vanishing point until the camera crosses the threshold.
+    const x = point.x + 0.52 * (1 - tall) * landing + 0.014 * walking * Math.sin(phase);
     const y = point.y + 0.009 * walking * Math.sin(phase * 2);
     const yaw =
-      -0.098 * (1 - tall) * arrival -
-      0.43 * desk +
+      -0.43 * desk +
       (0.573 + 0.12 * tall) * turn +
       (-0.139 + 0.706 * tall) * landing;
     const pitch =
-      (0.024 - 0.248 * tall) * arrival -
+      0.068 * arrival -
       0.087 * desk -
       (0.115 + 0.22 * tall) * turn -
       (0.153 + 0.304 * tall) * landing;
@@ -64,7 +62,7 @@ export function makeDolly() {
     camera.rotation.set(pitch, -yaw, 0, 'YXZ');
     camera.aspect = aspect;
     const lens =
-      MathUtils.clamp(1.08 * aspect + 0.26, 1.06, 1.65) * (1 + 0.15 * arrival * (1 - tall) + 0.047 * turn);
+      MathUtils.clamp(1.08 * aspect + 0.26, 1.06, 1.65) * (1 + 0.047 * turn);
     camera.fov = MathUtils.radToDeg(2 * Math.atan(1 / lens));
     camera.updateProjectionMatrix();
   }
