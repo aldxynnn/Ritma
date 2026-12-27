@@ -36,16 +36,48 @@
     return f * f * (3 - 2 * f);
   };
 
+  // Shared deterministic layout for the offline ray tracer and the WebGL mesh.
+  // Leave a one texel gutter on each side for bilinear filtering.
+  function lightLayout(faces, count) {
+    const coordinates = new Uint16Array(count * 2);
+    let x = 0,
+      y = 0,
+      row = 0;
+    faces.sort((a, b) => b.h - a.h);
+    for (const face of faces) {
+      const { start, w, h } = face;
+      if (x + w + 2 > 2048) {
+        x = 0;
+        y += row;
+        row = 0;
+      }
+      if (y + h + 2 > 2048) break;
+      face.x = x + 1;
+      face.y = y + 1;
+      const l = x + 1.5,
+        r = l + w - 1,
+        b = y + 1.5,
+        t = b + h - 1;
+      coordinates.set(
+        [l, b, r, b, r, t, l, b, r, t, l, t].map((v) => v * 2),
+        start * 2,
+      );
+      x += w + 2;
+      row = Math.max(row, h + 2);
+    }
+    return coordinates;
+  }
+
   function buildClub() {
+    const faces = [];
     // Stream directly into a typed buffer. Keep ranges for rooms that
     // are behind the camera or fully hidden by the closed studio doors.
-    let vertices = new Float32Array(13 * 196608),
+    let vertices = new Float32Array(13 * 215040),
       cursor = 0;
-    const contacts = [],
-      ranges = [];
-    function section(end, studio = false) {
+    const ranges = [];
+    function section(end, studio = false, bounds = null) {
       const first = ranges.length ? ranges[ranges.length - 1].limit : 0;
-      ranges.push({ first, limit: cursor / 13, end, studio });
+      ranges.push({ first, limit: cursor / 13, end, studio, bounds });
     }
     let slide = 0;
     function vertex(p, n, color, mat, u, v) {
@@ -69,6 +101,19 @@
       vertices[cursor++] = slide;
     }
     function quad(a, b, c, d, n, color, mat) {
+      if (!slide && mat < 8 && mat !== LIGHT && mat !== GARDEN && (n.includes(1) || n.includes(-1))) {
+        const w = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
+        const outside =
+          (n[1] < 0 && a[1] <= 0) ||
+          (n[1] > 0 && a[1] > 4.2) ||
+          (n[0] < 0 && a[0] <= -5.01) ||
+          (n[2] > 0 && a[2] > 27.55);
+        if (!outside && w * h > 0.006 && Math.min(w, h) > 0.021) {
+          const density = n[1] > 0 && a[1] === 0 ? 42 : w * h > 24 ? 20 : 26;
+          faces.push({ start: cursor / 13, w: Math.ceil(w * density) + 1, h: Math.ceil(h * density) + 1 });
+        }
+      }
       vertex(a, n, color, mat, 0, 1);
       vertex(b, n, color, mat, 1, 1);
       vertex(c, n, color, mat, 1, 0);
@@ -148,7 +193,6 @@
       );
     }
     function squatRack(x, z, index) {
-      contacts.push([x, z, 2.1, 2.25]);
       for (const side of [-1, 1]) {
         const a = x + side * 0.61;
         box(a, 0.053, z, 0.11, 0.105, 1.88, black);
@@ -201,7 +245,7 @@
       box(x, 2.3, z + 0.72, 1.3, 0.2, 0.09, iron);
       label(8, x, 2.3, z + 0.672, 0.52, 0.14);
       box(x, 2.38, z - 0.72, 0.32, 0.158, 0.06, iron);
-      label(2 + index, x, 2.38, z - 0.754, 0.16, 0.115, lime);
+      label(2 + index, x, 2.38, z - 0.765, 0.16, 0.115, lime);
       for (const foot of [-0.94, -0.05]) {
         box(x, 0.053, z + foot, 0.6, 0.088, 0.094, iron);
         box(x, 0.24, z + foot, 0.08, 0.36, 0.08, black);
@@ -216,7 +260,6 @@
       box(x, 0.48, z - 0.98, 0.34, 0.088, 0.42, leather);
     }
     function reformer(x, z) {
-      contacts.push([x, z, 0.92, 2.58]);
       for (const s of [-1, 1]) {
         const a = x + s * 0.37;
         box(a, 0.32, z, 0.084, 0.177, 2.36, oak, WOOD);
@@ -252,38 +295,42 @@
         rod([x + j * 0.091, 0.33, z - 1.07], [x + j * 0.091, 0.33, z - 0.42], 0.016, chrome, STEEL);
     }
     function plant(x, z, scale = 1) {
-      contacts.push([x, z, 0.68, 0.68]);
-      rod([x, 0, z], [x, 0.64 * scale, z], 0.27 * scale, iron, 0, 20);
-      for (let i = 0; i < 31; i++) {
-        const t = i * 2.4,
-          r = (0.45 + 0.31 * Math.sin(i * 37)) * scale;
-        const p = (d, h, w = 0) => [
-          x + r * d * Math.cos(t) + w * Math.sin(t),
-          scale * h,
-          z + r * d * Math.sin(t) - w * Math.cos(t),
-        ];
-        const h = 2.55 - r * 1.5;
-        rod(p(0, 0.6), p(0.48, h - 0.43), 0.008, 0x465324, 0, 5);
-        for (const s of [-1, 1]) {
-          const color = s === 1 ? 0x738439 : 0x485728;
-          const leaf = (u, edge) =>
-            p(
-              0.48 + 0.68 * u,
-              h - 0.43 + 0.68 * u - 0.39 * u * u + edge * 0.027,
-              0.094 * edge * s * Math.sin(u * Math.PI),
-            );
-          for (let j = 0; j < 5; j++) {
-            const u = j / 5,
-              v = (j + 1) / 5;
-            quad(
-              leaf(u, 0),
-              leaf(u, 1),
-              leaf(v, 1),
-              leaf(v, 0),
-              [Math.cos(t), u + 0.25, Math.sin(t)],
-              color,
-              0,
-            );
+      rod([x, 0, z], [x, 0.64 * scale, z], 0.27 * scale, 0x383732, 0, 28);
+      rod([x, 0.603 * scale, z], [x, 0.625 * scale, z], 0.277 * scale, brass, STEEL, 28);
+      rod([x, 0.64 * scale, z], [x, 0.648 * scale, z], 0.245 * scale, 0x140d0a, 0, 24);
+      // Split each frond at the midrib so the two halves catch light
+      // at different angles. Vary the silhouette between planters.
+      for (let i = 0; i < 23; i++) {
+        const t = i * 2.4 + x * 3.8 + z,
+          cos = Math.cos(t),
+          sin = Math.sin(t);
+        const reach = 0.24 + 0.51 * (i / 23) + 0.066 * Math.sin(37 * i);
+        const height = 2.27 - 0.93 * (i / 23) + 0.15 * Math.cos(i * 5);
+        const tip = 0.115 + 0.26 * (i / 23);
+        const leaf = (u, side) => {
+          const along = reach * (0.32 + 0.76 * u);
+          const across = side * (0.054 + 0.05 * Math.abs(cos)) * Math.sin(Math.PI * u) ** 0.72;
+          return [
+            x + scale * (cos * along + sin * across),
+            scale *
+              (height - 0.64 * (1 - u) ** 2 - u ** 4 * tip + across * sin * 0.47 - Math.abs(across) * 0.41),
+            z + scale * (sin * along - cos * across),
+          ];
+        };
+        rod([x, 0.57 * scale, z], leaf(0, 0), 0.006, 0x485327, 0, 5);
+        for (const side of [-1, 1]) {
+          const tint = cos > 0.25 ? 0x687234 : 0x354721;
+          for (let j = 0; j < 6; j++) {
+            const u = j / 6,
+              v = (j + 1) / 6;
+            const normal = [cos * (u - 0.65) + side * sin * 0.34, 0.47, sin * (u - 0.65) - side * cos * 0.34];
+            const emit = (a, b) => vertex(leaf(a, b * side), normal, tint, 40, a, b);
+            emit(u, 0);
+            emit(u, 1);
+            emit(v, 1);
+            emit(u, 0);
+            emit(v, 1);
+            emit(v, 0);
           }
         }
       }
@@ -321,6 +368,15 @@
       quad([10, -3, z], [10, -3, z + 19], [10, 7, z + 19], [10, 7, z], [0, 1, 0], 0xffffff, GARDEN);
     }
     section(Infinity);
+    // Suspended reception lights with a turned brass fitting and opal glass.
+    for (let j = 0; j < 3; j++) {
+      const x = -4.19 + j * 0.91,
+        h = 2.43 + 0.19 * Math.sin(j * 2.4);
+      rod([x, 4.2, 3.32], [x, h + 0.12, 3.32], 0.008, iron, 0, 6);
+      rod([x, h + 0.09, 3.32], [x, h + 0.24, 3.32], 0.054, brass, STEEL, 16);
+      rod([x, h - 0.17, 3.32], [x, h + 0.1, 3.32], 0.114, tube, 9, 24);
+      rod([x, h - 0.16, 3.32], [x, h - 0.14, 3.32], 0.119, brass, STEEL, 24);
+    }
     // Entrance and the automatic partition to the reformer room.
     for (const z of [0, 16]) {
       const studio = z > 0;
@@ -361,13 +417,20 @@
     box(-2.64, 1.36, 3.22, 0.06, 0.35, 0.06, black);
     box(-2.64, 1.52, 3.22, 0.75, 0.44, 0.05, black);
     box(-3.6, 2.12, 6, 2.8, 4.25, 0.4, stone, PLASTER);
-    label(0, -3.6, 2.5, 5.79, 2.13, 0.52);
+    label(0, -3.48, 2.065, 5.79, 1.95, 0.44);
+    // Backlit reception plinth and a row of brushed metal water bottles.
+    box(-3.23, 0.071, 2.943, 3.19, 0.033, 0.027, tube, LIGHT);
+    box(-2.64, 1.21, 3.22, 0.36, 0.022, 0.22, iron, STEEL);
+    for (let j = 0; j < 3; j++) {
+      const x = -4.32 + 0.155 * j;
+      rod([x, 1.2, 3.21], [x, 1.47, 3.21], 0.047, j === 1 ? brass : iron, STEEL, 20);
+      rod([x, 1.47, 3.21], [x, 1.5, 3.21], 0.038, black, 0, 16);
+    }
     plant(-4.31, 4.97);
     section(6.3);
     for (let j = 0; j < 3; j++) {
       const x = -2.21,
         z = 7.7 + j * 2.78;
-      contacts.push([x, z, 1.19, 2.6]);
       for (const s of [-1, 1]) {
         box(x, 0.066, z + s * 1.11, 0.99, 0.13, 0.095, iron);
         rod([x + 0.34, 0.09, z + s * 1.11], [x - 0.2, 1.13, z + s * 1.11], 0.053, black);
@@ -386,6 +449,7 @@
           }
         }
       }
+      section(z + 1.26, false, [x, z, 0.52, 1.26]);
     }
     for (let i = 0; i < 20; i++) {
       const z = 6.49 + i * 0.465;
@@ -394,11 +458,21 @@
         box(-4.404, y, z - 0.14, 0.03, 0.127, 0.042, brass, STEEL);
       }
     }
+    for (const y of [0.07, 2.875]) {
+      box(-4.41, y, 11, 0.045, 0.046, 9.6, brass, STEEL);
+      box(-4.385, y, 11, 0.012, 0.013, 9.6, tube, LIGHT);
+    }
+    // Numbered locker vents and the bronze reveal below the ceiling.
+    for (let i = 0; i < 20; i++) {
+      for (const y of [1.3, 2.7]) {
+        for (let k = 0; k < 3; k++) box(-4.415, y - 0.033 * k, 6.49 + i * 0.465, 0.012, 0.012, 0.19, black);
+      }
+    }
     section(16);
     for (let i = 0; i < 4; i++) {
       const z = 3.21 + 3.12 * i;
       squatRack(2.61, z, i);
-      section(z + 1.35);
+      section(z + 1.35, false, [2.61, z, 1.15, 1.35]);
     }
     for (const [z, id] of [
       [1.46, 6],
@@ -413,9 +487,10 @@
       const z = 19 + i * 3.18;
       for (const s of [-1, 1]) {
         reformer(1.58 * s, z);
+        section(z + 1.25, true, [1.58 * s, z, 0.45, 1.25]);
         reformer(3.37 * s, z);
+        section(z + 1.25, true, [3.37 * s, z, 0.45, 1.25]);
       }
-      section(z + 1.25, true);
     }
     box(0, 2.1, 27.7, 10.2, 4.24, 0.28, stone, PLASTER);
     for (let i = -1; i <= 1; i++) {
@@ -425,6 +500,19 @@
       box(x, 0.86, 27.31, 2.83, 0.107, 0.58, oak, WOOD);
       box(x, 0.785, 27.24, 2.76, 0.028, 0.032, tube, LIGHT);
       if (i !== 0) plant(x, 26.91, 1.05);
+    }
+    // Rolled towels, a rail and a thin brass lip on the timber shelves.
+    for (const side of [-1, 1]) {
+      box(side * 3.22, 0.875, 27.013, 2.78, 0.024, 0.025, brass, STEEL);
+      for (const [offset, y] of [
+        [0, 1],
+        [0.18, 1],
+        [0.09, 1.15],
+      ]) {
+        const x = side * (2.36 + offset);
+        rod([x, y, 27.04], [x, y, 27.45], 0.085, 0xeee2cf, 0, 20);
+        rod([x, y, 27.034], [x, y, 27.04], 0.036, 0x968873, 0, 16);
+      }
     }
     label(0, 0, 2.38, 27.46, 2.24, 0.48);
     for (let j = 0; j < 4; j++) {
@@ -439,7 +527,7 @@
       plant(-4.3, z);
     }
     section(Infinity, true);
-    return { data: vertices.subarray(0, cursor), contacts, ranges };
+    return { data: vertices.subarray(0, cursor), ranges, lightUV: lightLayout(faces, cursor / 13), faces };
   }
   const vertexShader = `#version 300 es
   precision highp float;
@@ -452,18 +540,22 @@
   uniform vec3 eye, forward, right, up;
   uniform vec2 lens;
   uniform float opening;
-  uniform bool shadow;
+  layout(location=6) in vec2 lightUV;
+  uniform bool shadow, mirrorPass;
+  out vec2 H;
   out vec3 P,N,C;
   out vec2 U;
   flat out float M;
   void main() {
     P = position + vec3(sliding*opening,0.,0.);
+    H = lightUV / 4096.;
     N = normal; C=color; U=uv; M=material;
     if(shadow) {
       gl_Position=vec4((P.z-.68*P.x-12.)/21.,(P.y-.54*P.x-2.)/6.,-P.x/7.,1.);
-      if(M==6. || M>=10. || sliding!=0.) gl_Position=vec4(2.,0.,0.,1.);
+      if(M==6. || (M>=10. && M<40.) || sliding!=0.) gl_Position=vec4(2.,0.,0.,1.);
     } else {
       vec3 dir=P-eye;
+      if(mirrorPass)dir.y=-P.y-eye.y;
       float d=dot(dir,forward);
       gl_Position=vec4(lens*vec2(dot(dir,right),dot(dir,up)),d*1.002-.091,d);
     }
@@ -475,7 +567,11 @@
   in vec2 U;
   flat in float M;
   uniform vec3 eye;
-  uniform sampler2D plates, greenery, lettering, contacts, grain;
+  in vec2 H;
+  uniform sampler2D plates, greenery, lettering, grain, mirror, bounce;
+  uniform highp sampler2DArray albedo, surfaceData;
+  uniform bool materialsReady, lightReady, mirrorPass, reflections;
+  uniform vec2 viewport;
   uniform highp sampler2DShadow sunDepth;
   out vec4 outColor;
   float lightAt(vec3 pos) {
@@ -488,14 +584,22 @@
   void main(){
     if(M==6.){
       vec3 leaves=texture(greenery,U).rgb;
-      outColor=vec4(leaves*vec3(1.12,1.,.79)+vec3(.21,.13,.08),1.);
+      outColor=vec4(leaves*vec3(1.04,.99,.86)+vec3(.155,.109,.07),1.);
       return;
+    }
+    if(M==40.){
+      vec3 n=normalize(N);
+      float fleck=.055*sin(U.x*166.-U.y*13.);
+      float s=lightAt(P+n*.012)*max(.0,dot(n,normalize(vec3(1.,.54,.68))));
+      vec3 color=C*(.29+.32*U.x+.14*n.x+fleck)+s*vec3(.46,.44,.08);
+      color+=vec3(.11,.11,.04)*(1.-smoothstep(0.,.042,U.y));
+      outColor=vec4(color,1.);return;
     }
     if(M>=30.){
       vec2 d=U*2.-1.;
       float r=length(d);
       if(r>.991)discard;
-      vec3 ink=texture(plates,vec2(U.x,(U.y+M-30.)/3.)).rgb;
+      vec3 ink=texture(plates,vec2(1.-U.x,(U.y+M-30.)/3.)).rgb;
       float glint=max(0.,dot(d,vec2(.62,-.78)));
       outColor=vec4(ink*(.67+.47*glint)+vec3(.28,.23,.16)*glint*smoothstep(.9,.99,r),1.);
       return;
@@ -517,91 +621,126 @@
     }
     if(M==4.) {outColor=vec4(C,1.);return;}
     vec3 n=normalize(N), view=normalize(eye-P), sun=normalize(vec3(1.,.54,.68));
-    vec2 uv=abs(n.y)>.8?P.xz:vec2(abs(n.x)>.8?P.z:P.x,P.y);
+    if(mirrorPass){
+      // The reflected image is blurred. Avoid evaluating the full material
+      // and shadow filter a second time for subpixel reflected detail.
+      vec3 ambient=(lightReady && H.x>0.)?texture(bounce,H).rgb*1.555:vec3(.55);
+      float light=max(dot(n,sun),0.)*lightAt(P+n*.012);
+      outColor=vec4(C*(ambient+vec3(1.45,1.2,.8)*light),1.);
+      return;
+    }
+    bool floorSurface=n.y>.99 && abs(P.y)<.001;
+    vec3 tangent=abs(n.x)>.8?vec3(0,0,1):vec3(1,0,0);
+    vec3 bitangent=abs(n.y)>.8?vec3(0,0,1):vec3(0,1,0);
+    vec2 uv=vec2(dot(tangent,P),dot(bitangent,P));
     float direct=lightAt(P+n*.012);
-    float facing=max(dot(n,sun),0.);
-    float noise=texture(grain,uv*.98).r-.5;
-    float variation=texture(grain,uv*.22).g-.5;
     vec3 base=C;
-    if(M==1.||M==7.){
-      vec2 wood=vec2(uv.x*1.31+.065*variation,uv.y*.088);
-      float grainLine=texture(grain,wood*vec2(2.,.6)).g;
-      base*=.83+.34*grainLine+.046*sin(wood.x*85.+grainLine*8.);
-      base*=.79+.34*texture(grain,wood).g+.26*variation+.26*noise;
-      if(M==7.) {
-        float board=floor(uv.x*5.);
-        float seam=min(fract(uv.x*5.),fract(uv.y*.375+sin(board)*6.4)*12.);
-        base*=(.94+.06*sin(board*5.17))*(.66+.34*smoothstep(0.,.018,seam));
+    float rough=.59;
+    float noise=texture(grain,uv*1.25).r-.5;
+    if(M==1.||M==2.||M==3.||M==7.){
+      float layer=M==7.?3.:M-1.;
+      vec2 tile=uv/(M==2.?2.:M==7.?2.2:M==3.?3.6:1.6);
+      bool vertical=M==1. && abs(n.y)<.9 && (abs(n.z)>.8 || P.y>1.);
+      if(vertical)tile=tile.yx;
+      vec3 coord=vec3(tile,layer);
+      vec3 data=texture(surfaceData,coord).rgb;
+      vec3 diffuse=texture(albedo,coord).rgb;
+      vec2 slope=data.rg*2.-1.;
+      if(vertical)slope=slope.yx;
+      n=normalize(n+(slope.x*tangent-slope.y*bitangent)*(M==2.?.68:1.4));
+      rough=clamp(data.b,.18,.93);
+      if(M==1.) base=C*(diffuse*2.32);
+      if(M==2.) {
+        base=diffuse*1.43+.032+noise*.047;
+        base+=.16*smoothstep(.414,.49,noise);
       }
-    } else if(M==2.) {
-      base=base*vec3(.76,.84,.93)+.23*smoothstep(.39,.50,noise);
-      vec2 tile=abs(fract(uv)-.5);
-      base*=(.95+.42*noise+.26*variation)*(1.-.41*smoothstep(.494,.5,max(tile.x,tile.y)));
-    } else if(M==3.) {
-      float vein=texture(grain,vec2(uv.x*.38,uv.y*.85-uv.x*.38)+variation*.23).g;
-      base*=.94+.41*variation+.24*noise+.21*vein-.11*smoothstep(.69,.8,vein);
+      if(M==3.) base=C*mix(vec3(1.),diffuse*vec3(1.45,1.58,1.93),.94);
+      if(M==7.) base=diffuse*vec3(1.07,1.11,1.18);
+      if(!materialsReady)base=C;
     }
-    float ambient=.48+.13*n.y+.16*max(n.x,0.)+.09*smoothstep(-3.,4.,P.x);
-    float studio=smoothstep(15.8,17.,P.z);
-    float occlusion=.63+.37*smoothstep(0.,.41,P.y);
-    if(n.y>.85 && P.y<.02) {
-      occlusion=texture(contacts,vec2(P.x/11.+.5,(P.z+5.)/33.)).r;
-      occlusion*=.77+.23*smoothstep(0.,.48,5.-abs(P.x));
-    }
-    vec3 rgb=base*ambient*vec3(1.09,1.,.91)*occlusion;
-    rgb+=base*vec3(1.38,1.13,.75)*direct*sqrt(facing);
-    // Reflected window and overhead strip highlights on brushed metal.
+    // Filtered canopy shadows in world space keep the sunlight anchored
+    // to the same spot on the floor when the camera turns.
+    vec2 projected=P.zy-vec2(.68,.54)*P.x;
+    float foliage=textureLod(greenery,abs(fract(projected*vec2(.026,.052)+.25)*2.-1.),4.7).g;
+    direct*=.53+.52*smoothstep(.12,.87,foliage);
+    float facing=max(dot(n,sun),0.);
+    vec3 baked=vec3(.53,.53,.54)+.09*n.y+.11*max(n.x,0.);
+    if(H.x>0. && lightReady) baked=texture(bounce,H).rgb*1.555;
+    // The round arch caps and the rectangular panels share one finish.
+    if(P.z>27.43 && M==1. && n.z<-.9) baked=vec3(.62,.58,.54)+vec3(.12)*P.x/5.;
+    float ao=clamp(baked.g*1.8,0.,1.);
+    if(floorSurface)baked*=.46+.54*ao;
+    float dist=length(eye-P);
+    vec3 rgb=base*baked*vec3(1.16,1.08,1.02);
+    // Sunlight through the glazed wall. Work in display space with a
+    // soft shoulder to keep the pale oak from clipping in full sunlight.
+    rgb+=base*vec3(1.52,1.26,.89)*direct*sqrt(facing);
     vec3 reflected=reflect(-view,n);
-    float strip=abs(abs(P.x+reflected.x*(3.94-P.y)/max(.01,reflected.y))-1.08);
+    float rim=pow(clamp(1.-dot(n,view),0.,1.),4.);
+    float windowLight=smoothstep(.1,.89,reflected.x);
+    vec3 warm=vec3(1.,.81,.56);
     if(M==5.){
-      float band=.5+.5*sin(reflected.y*9.+reflected.x*4.);
-      rgb=rgb*(.52+.73*band+.18*noise)+vec3(.84,.79,.69)*(.54*pow(band,8.)+.38*smoothstep(.3,.97,reflected.x));
-    }
-    if(reflected.y>.02){
-      float width=M==5.?.044:.26;
-      rgb+=vec3(1.,.86,.66)*(1.-smoothstep(.0,width,strip))*(M==5.?.54:M==7.?.15:.043);
+      // Project the room's window grid into the reflected ray.
+      vec2 pane=P.yz+reflected.yz*(5.-P.x)/max(.01,reflected.x);
+      float glazing=smoothstep(0.,.3,pane.x)*(1.-smoothstep(3.75,4.2,pane.x));
+      glazing*=smoothstep(.0,.09,abs(fract(pane.y/1.5+.5)-.5));
+      vec3 sky=textureLod(greenery,vec2(fract(pane.y/19.),.79-pane.x*.10),4.).rgb;
+      float band=smoothstep(.0,.16,reflected.y)*(1.-smoothstep(.31,.83,reflected.y));
+      float steel=step(.4,C.g);
+      float reflection=smoothstep(.74,.93,reflected.y);
+      rgb=rgb*(.54+.52*band+.15*noise)+(.075+.88*steel)*
+          (warm*(.35*band+.13*rim+.22*reflection)+windowLight*glazing*sky);
+      rgb+=vec3(.053,.074,.104)*steel*(1.-band);
     }
     if(M==0.){
       vec2 edge=min(U,1.-U);
-      float bevel=1.-smoothstep(0.,.032,min(edge.x,edge.y));
-      if(U.x>0. && U.y>0.)rgb+=vec3(.096,.084,.071)*bevel*(1.-U.y*.85);
-      rgb*=1.+noise*.24;
+      float bevel=1.-smoothstep(0.,.017,min(edge.x,edge.y));
+      if(C.r>.13 && C.r<.15 && C.b<.13) {
+        // Dark stitched upholstery catches soft light on the radius.
+        float piping=1.-smoothstep(.001,.005,abs(min(edge.x,edge.y)-.031));
+        rgb+=vec3(.14,.115,.09)*piping*step(.42,fract((U.x+U.y)*63.));
+        rgb+=vec3(.11,.096,.079)*rim;
+      }
+      if(U.x>0. && U.y>0.)rgb+=vec3(.092,.085,.072)*bevel*(1.-U.y*.9)*ao;
+      rgb*=1.+noise*.27;
     }
-    // Wash the fluted walls and ceiling in pools from the downlights.
     float spacing=mod(P.z-.1,2.8)-1.4;
     vec2 lamp=vec2(abs(P.x)-3.55,spacing);
-    float pool=exp(-dot(lamp,lamp)*.96);
-    rgb+=base*vec3(.55,.38,.22)*pool;
-    rgb+=vec3(.24,.154,.075)*exp(-abs(abs(P.x)-1.08)*5.-abs(P.y-3.96)*4.);
+    rgb+=base*vec3(.61,.41,.22)*exp(-dot(lamp,lamp)*.96)*ao;
+    rgb+=vec3(.34,.21,.089)*exp(-abs(abs(P.x)-1.08)*5.-abs(P.y-3.96)*4.);
     if(P.z>26.7){
       float arch=length(vec2(mod(P.x+1.61,3.22)-1.61,max(P.y-2.36,0.)));
-      rgb+=vec3(.54,.29,.11)*exp(-abs(arch-1.4)*9.);
+      rgb+=vec3(.68,.36,.15)*exp(-abs(arch-1.4)*10.);
     }
     if(P.z>16.){
       float lampZ=mod(P.z-16.305,2.89)-1.445;
       vec2 shade=vec2(abs(P.x)-2.45,lampZ);
-      rgb+=vec3(.19,.115,.05)*exp(-dot(shade,shade)*.9);
+      rgb+=vec3(.23,.132,.06)*exp(-dot(shade,shade)*.94)*ao;
     }
-    float spec=pow(max(0.,dot(reflected,sun)),M==5.?56.:15.);
-    float shine=M==5.?.54:(M==2.?.12:.085);
-    float rim=pow(1.-max(dot(n,view),0.),4.);
-    rgb+=vec3(1.,.78,.52)*(spec*direct*(shine+.12)+
-        (shine*rim+.24*shine)*smoothstep(.17,.88,reflected.x)*(.32+direct));
-    if(n.y>.88 && P.y<.025) {
-      float glare=pow(max(dot(reflected,normalize(vec3(.8,.24,.66))),0.),6.);
-      rgb+=vec3(.23,.15,.073)*glare*(.27+direct)*occlusion*(.84+noise*.4);
+    float spec=pow(max(0.,dot(reflected,sun)),M==5.?56.:12.+rough*8.);
+    float shine=M==5.?.49:(M==2.?.16:.085);
+    rgb+=warm*(spec*direct*(shine+.15)+(shine*rim+.19*shine)*windowLight*(.35+direct));
+    if(floorSurface && !mirrorPass && reflections){
+      vec2 sampleAt=gl_FragCoord.xy/viewport+n.xz*.014;
+      float lod=(M==7.?1.0:1.65)+rough*.8+.48*min(3.,dist*.22);
+      vec3 reflectedRoom=textureLod(mirror,sampleAt,lod).rgb;
+      float fresnel=(M==7.?.145:.051)+rim*(M==7.?.43:.17);
+      rgb=mix(rgb,reflectedRoom*(.8+.6*ao),fresnel*ao);
     }
-    // Warm bounce along each doorway and the edge of the studio alcoves.
     vec2 edge=vec2(abs(P.x)-1.3,min(abs(P.z),abs(P.z-16.)));
-    rgb+=vec3(.27,.146,.055)*exp(-length(edge)*4.)*(1.-smoothstep(2.5,3.7,P.y));
-    rgb+=vec3(.16,.098,.036)*exp(-abs(P.y-.81)*4.-abs(P.z-27.32)*1.8);
-    float dist=length(eye-P);
-    vec3 haze=vec3(.67,.49,.31);
-    rgb=mix(rgb,haze,min(.34,dist*.008+studio*.034));
-    float shafts=pow(max(dot(-view,sun),0.),5.);
-    rgb+=vec3(.17,.09,.026)*shafts*min(dist*.38,1.);
-    rgb+=vec3(.07,.085,.12)*max(0.,n.y)*(1.-direct);
-    outColor=vec4(max(vec3(0.),(rgb-.06)*1.08+.038),1.);
+    rgb+=vec3(.38,.196,.075)*exp(-length(edge)*4.)*(1.-smoothstep(2.5,3.7,P.y));
+    rgb+=vec3(.22,.125,.045)*exp(-abs(P.y-.81)*4.-abs(P.z-27.32)*1.8);
+    float shafts=pow(max(dot(-view,sun),0.),6.);
+    rgb+=vec3(.34,.189,.082)*shafts*min(dist*.39,1.);
+    rgb+=vec3(.039,.072,.107)*max(n.y,0.)*(1.-direct)*baked;
+    if(abs(P.z-5.8)<.01){
+      vec2 sign=P.xy-vec2(-3.48,2.065);
+      rgb+=vec3(.25,.15,.046)*exp(-dot(sign*vec2(1.31,4.1),sign*vec2(1.31,4.1)));
+    }
+    rgb=mix(rgb,vec3(.74,.56,.37),min(.34,dist*.005));
+    vec3 excess=max(rgb-.74,0.);
+    rgb=min(rgb,vec3(.74))+.26*(1.-exp(-excess*3.85));
+    outColor=vec4(max(vec3(0.),(rgb-.05)*1.04+.029),1.);
   }`;
 
   function surface(w, h) {
@@ -672,21 +811,6 @@
     });
     return ctx.canvas;
   }
-  function contactMap(shapes) {
-    const ctx = surface(512, 1536);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, 512, 1536);
-    ctx.scale(512 / 11, 1536 / 33);
-    ctx.translate(5.5, 5);
-    for (const [x, z, w, d] of shapes) {
-      ctx.fillStyle = 'rgba(0,0,0,.57)';
-      ctx.filter = 'blur(12px)';
-      ctx.fillRect(x - w / 2, z - d / 2, w, d);
-      ctx.filter = 'blur(4px)';
-      ctx.fillRect(x - w * 0.37, z - d * 0.45, w * 0.74, d * 0.9);
-    }
-    return ctx.canvas;
-  }
   function noiseMap() {
     const ctx = surface(512, 512),
       img = ctx.createImageData(512, 512);
@@ -697,30 +821,12 @@
       img.data[j + 1] = 128;
       img.data[j + 3] = 255;
     }
-    for (let f = 4; f <= 128; f *= 2) {
-      const grid = Float32Array.from({ length: f * f }, () => rand() - 0.5);
-      const read = (a, b) => grid[(a % f) + (b % f) * f];
-      for (let y = 0; y < 512; y++)
-        for (let x = 0; x < 512; x++) {
-          const i = (x * f) / 512,
-            j = (y * f) / 512;
-
-          const a = Math.floor(i),
-            b = Math.floor(j),
-            u = i - a,
-            v = j - b;
-          img.data[(x + y * 512) * 4 + 1] +=
-            65 *
-            ((1 - v) * ((1 - u) * read(a, b) + u * read(a + 1, b)) +
-              v * ((1 - u) * read(a, b + 1) + u * read(a + 1, b + 1)));
-        }
-    }
     ctx.putImageData(img, 0, 0);
     return ctx.canvas;
   }
   // One static mesh, one precomputed sunlight pass. Nothing renders while still.
   function createRenderer(canvas, gl) {
-    const { data, contacts, ranges } = buildClub();
+    const { data, lightUV, ranges } = buildClub();
     const program = gl.createProgram();
     for (const [kind, source] of [
       [gl.VERTEX_SHADER, vertexShader],
@@ -746,6 +852,11 @@
       gl.vertexAttribPointer(i, width, gl.FLOAT, false, 52, offset);
       offset += 4 * width;
     });
+    const uvBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, lightUV, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(6);
+    gl.vertexAttribPointer(6, 2, gl.UNSIGNED_SHORT, false, 0, 0);
     gl.enable(gl.DEPTH_TEST);
     const textures = [];
     function texture(name) {
@@ -769,8 +880,7 @@
     upload(plateFaces());
     texture('lettering');
     upload(signage());
-    texture('contacts');
-    upload(contactMap(contacts));
+
     texture('grain');
     upload(noiseMap());
     const depth = texture('sunDepth');
@@ -819,13 +929,116 @@
     gl.deleteShader(empty);
     gl.deleteFramebuffer(fb);
     gl.useProgram(program);
-    texture('greenery');
+    // Keep the packs resident. Each material layer wraps and filters independently.
+    const pending = new Set();
+    let loaded = 0,
+      repaint;
+    function image(name, onReady) {
+      const picture = new Image();
+      pending.add(picture);
+      picture.onload = () => {
+        if (released) return;
+        onReady(picture);
+        pending.delete(picture);
+        if (!repaint && progress > 0)
+          repaint = requestAnimationFrame(() => {
+            repaint = 0;
+            render(progress, quality);
+          });
+      };
+      picture.onerror = () => pending.delete(picture);
+      picture.src = new URL('walk/' + name, document.baseURI);
+    }
+    function bind(tex, target = gl.TEXTURE_2D) {
+      gl.activeTexture(gl.TEXTURE0 + textures.indexOf(tex));
+      gl.bindTexture(target, tex);
+    }
+    const garden = texture('greenery');
     const sky = surface(8, 8);
     sky.fillStyle = '#e1b177';
     sky.fillRect(0, 0, 8, 8);
     upload(sky.canvas);
+    image('canopy.jpg', (picture) => {
+      bind(garden);
+      upload(picture);
+    });
+    const bounce = texture('bounce');
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([95, 95, 95]));
+    image('bounce.webp', (picture) => {
+      bind(bounce);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture);
+      gl.uniform1i(uniform('lightReady'), 1);
+    });
+    for (const name of ['albedo', 'surfaceData']) {
+      const target = gl.TEXTURE_2D_ARRAY;
+      const tex = gl.createTexture();
+      gl.uniform1i(uniform(name), textures.length);
+      textures.push(tex);
+      bind(tex, target);
+      gl.texImage3D(target, 0, gl.RGBA8, 1, 1, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16).fill(128));
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      image(name === 'albedo' ? 'albedo.webp' : 'surface.webp', (picture) => {
+        if (picture.height !== picture.width * 4) return;
+        // Four 512px layers instead of 768px save about 13 MiB across both
+        // mip chains. Keep the UV layout identical on rotation.
+        if (Math.min(window.innerWidth, window.innerHeight) < 550) {
+          const smaller = surface(512, 2048);
+          smaller.drawImage(picture, 0, 0, 512, 2048);
+          picture = smaller.canvas;
+        }
+        bind(tex, target);
+        gl.texImage3D(
+          target,
+          0,
+          gl.RGBA8,
+          picture.width,
+          picture.width,
+          4,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          picture,
+        );
+        gl.generateMipmap(target);
+        if (++loaded === 2) gl.uniform1i(uniform('materialsReady'), 1);
+      });
+    }
+
+    // Reflect the scene across y=0 at a fraction of the main resolution.
+    // A rough floor only needs the lower mip levels. Drop this pass first
+    // when frames slow down, before reducing the resolution of the main view.
+    const floorReflection = texture('mirror');
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    // A complete placeholder is required even when reflections start disabled.
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const mirrorUnit = gl.TEXTURE0 + textures.indexOf(floorReflection);
+    const mirrorBuffer = gl.createFramebuffer();
+    const mirrorDepth = gl.createRenderbuffer();
+    let mirrorW = 0,
+      mirrorH = 0,
+      available = true;
+    function prepareMirror(aspect) {
+      const w = Math.max(1, Math.round(Math.min(416, 416 * aspect)));
+      const h = Math.max(1, Math.round(Math.min(416, 416 / aspect)));
+      if (w === mirrorW && h === mirrorH) return;
+      mirrorW = w;
+      mirrorH = h;
+      bind(floorReflection);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, mirrorBuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, floorReflection, 0);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, mirrorDepth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, mirrorDepth);
+      available = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
     const uniforms = Object.fromEntries(
-      ['eye', 'lens', 'up', 'forward', 'right', 'opening'].map((n) => [n, uniform(n)]),
+      ['eye', 'lens', 'up', 'forward', 'right', 'opening', 'mirrorPass', 'reflections', 'viewport'].map(
+        (n) => [n, uniform(n)],
+      ),
     );
     // Reduce only the moving 3D layer on sustained slow frames.
     // Flutter text stays native and the still frame returns to full detail.
@@ -834,6 +1047,7 @@
       fast = 0,
       quality = 1,
       settled;
+    let warmed = false;
     let progress = 0,
       released = false;
     function draw(p) {
@@ -841,7 +1055,7 @@
       const now = performance.now(),
         dt = now - last;
       last = now;
-      if (dt > 120) {
+      if (dt > 250) {
         slow = fast = 0;
       } else if (dt > 25) {
         slow++;
@@ -850,7 +1064,7 @@
         fast++;
         slow = Math.max(0, slow - 1);
       }
-      if (slow >= 5) {
+      if (slow >= 4) {
         quality = Math.max(0.62, quality - 0.19);
         slow = 0;
       }
@@ -859,15 +1073,19 @@
         fast = 0;
       }
       clearTimeout(settled);
-      if (quality < 1) settled = setTimeout(() => render(progress, 1), 220);
+      if (quality < 1 || Math.min(canvas.clientWidth, canvas.clientHeight) < 550)
+        settled = setTimeout(() => render(progress, 1, true), 220);
       render(p, quality);
     }
-    function render(p, quality) {
+    function render(p, quality, still = false) {
       progress = p;
-      if (released || !canvas.clientWidth || !canvas.clientHeight) return;
+      if (released || !canvas.clientWidth || !canvas.clientHeight || (p === 0 && warmed)) return;
+      warmed = true;
       const width = canvas.clientWidth,
         height = canvas.clientHeight;
-      const scale = quality * Math.min(devicePixelRatio, Math.sqrt(1550000 / (width * height)));
+      // Limit fill rate on high-DPI mobile displays while retaining native text.
+      const budget = Math.min(width, height) < 550 ? 860000 : 1550000;
+      const scale = quality * Math.min(devicePixelRatio, Math.sqrt(budget / (width * height)));
       const w = Math.round(width * scale),
         h = Math.round(height * scale);
       if (w !== canvas.width || h !== canvas.height) {
@@ -885,7 +1103,7 @@
       const y = 1.54 + 0.01 * Math.sin(z * 8.32) * steps - 0.15 * smooth(1.52, 2, p);
       const turn = smooth(0.46, 1, p) * (1 - smooth(1.01, 1.51, p));
       const portrait = 1 - smooth(0.5, 1, aspect);
-      const yaw = (0.55 + 0.125 * portrait) * turn + (0.13 + 0.12 * portrait) * smooth(1.58, 2, p);
+      const yaw = (0.55 + 0.125 * portrait) * turn + (0.13 - 0.11 * portrait) * smooth(1.58, 2, p);
       const pitch =
         -portrait * (0.23 * turn + 0.21 * smooth(1.62, 2, p)) +
         0.065 * (1 - smooth(0.05, 0.41, p)) -
@@ -902,21 +1120,50 @@
       const focal = Math.min(1.62, Math.max(1.06, 1.08 * aspect + 0.26)) * (0.96 + 0.04 * turn);
       gl.uniform2f(uniforms.lens, focal / aspect, focal);
       gl.uniform1f(uniforms.opening, 1.34 * smooth(1.23, 1.55, p));
+      // Reject a complete rack or reformer only when its nearest horizontal
+      // edge falls outside even the widest part of the camera frustum.
+      const visible = ranges.filter(({ end, studio, bounds }) => {
+        if (end < z - 0.1 || (studio && p <= 1.23)) return false;
+        if (!bounds) return true;
+        const [cx, cz, hx, hz] = bounds;
+        const dx = cx - x,
+          dz = cz - z;
+        const horizontal = Math.abs(cy * dx - sy * dz) - cy * hx - sy * hz;
+        const far = cp * (sy * (dx + hx) + cy * (dz + hz)) + Math.abs(sp) * (y + 2.5);
+        return horizontal * focal <= aspect * far;
+      });
+      const drawRoom = (mirror) => {
+        for (const range of visible) {
+          // First two boxes are the floors themselves.
+          const first = mirror ? Math.max(72, range.first) : range.first;
+          gl.drawArrays(gl.TRIANGLES, first, range.limit - first);
+        }
+      };
       gl.clearColor(0.19, 0.15, 0.12, 1);
+      // During mobile swipes spend the frame budget on the main scene.
+      // A static view restores the glossy pass without an ongoing render loop.
+      const glossy = quality >= 0.99 && (still || Math.min(width, height) >= 550);
+      if (glossy) prepareMirror(width / height);
+      const reflect = available && glossy;
+      gl.uniform1i(uniforms.reflections, reflect);
+      gl.uniform2f(uniforms.viewport, w, h);
+      if (reflect) {
+        gl.activeTexture(mirrorUnit);
+        gl.bindTexture(gl.TEXTURE_2D, garden);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, mirrorBuffer);
+        gl.viewport(0, 0, mirrorW, mirrorH);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniform1i(uniforms.mirrorPass, 1);
+        drawRoom(true);
+        gl.uniform1i(uniforms.mirrorPass, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        bind(floorReflection);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.viewport(0, 0, w, h);
+      }
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      for (const range of ranges) {
-        if (range.end < z - 0.1 || (range.studio && p <= 1.23)) continue;
-        gl.drawArrays(gl.TRIANGLES, range.first, range.limit - range.first);
-      }
+      drawRoom(false);
     }
-    const picture = new Image();
-    picture.onload = () => {
-      if (!released) {
-        upload(picture);
-        draw(progress);
-      }
-    };
-    picture.src = new URL('walk/canopy.jpg', document.baseURI);
     const observer = new ResizeObserver(() => draw(progress));
     observer.observe(canvas);
     return {
@@ -924,7 +1171,12 @@
       dispose() {
         released = true;
         clearTimeout(settled);
-        picture.onload = null;
+        if (repaint) cancelAnimationFrame(repaint);
+        for (const picture of pending) picture.onload = picture.onerror = null;
+        pending.clear();
+        gl.deleteBuffer(uvBuffer);
+        gl.deleteFramebuffer(mirrorBuffer);
+        gl.deleteRenderbuffer(mirrorDepth);
         observer.disconnect();
         textures.forEach((t) => gl.deleteTexture(t));
         gl.deleteBuffer(buffer);
@@ -932,6 +1184,11 @@
         gl.getExtension('WEBGL_lose_context')?.loseContext();
       },
     };
+  }
+
+  if (typeof window === 'undefined') {
+    module.exports = buildClub;
+    return;
   }
 
   window.ritmaWalk = (canvas) => {
