@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -252,6 +253,10 @@ class _ClubTourState extends ConsumerState<ClubTour>
     final sandbox = ref.watch(appModeProvider) == AppMode.demoSandbox;
     final scene = _scenes[_index];
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final liveTour = kIsWeb && !reduced;
+    final marker = _index == 1
+        ? Alignment(liveTour ? .48 : .61, -.18)
+        : Alignment(liveTour ? .49 : .19, .21);
     return Scaffold(
       backgroundColor: RitmaColors.obsidian,
       body: CallbackShortcuts(
@@ -390,9 +395,7 @@ class _ClubTourState extends ConsumerState<ClubTour>
                                       ),
                                       if (!portrait && _index != 0)
                                         Align(
-                                          alignment: _index == 1
-                                              ? const Alignment(.61, -.18)
-                                              : const Alignment(.19, .21),
+                                          alignment: marker,
                                           child: IconButton.filled(
                                             tooltip: scene.action,
                                             style: IconButton.styleFrom(
@@ -575,21 +578,24 @@ class _ClubTourState extends ConsumerState<ClubTour>
       alignment: Alignment(portrait ? .48 : .15, -.72),
     );
     if (reduced) return image;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        WalkView(
-          progress: _travel,
-          fallback: _PhotoWalk(progress: _travel, portrait: portrait),
-        ),
-        AnimatedBuilder(
-          animation: _travel,
-          builder: (context, _) {
-            if (_travel.value >= .16) return const SizedBox.shrink();
-            return _Entrance(progress: _travel.value / .16, portrait: portrait);
-          },
-        ),
-      ],
+    return WalkView(
+      progress: _travel,
+      fallback: Stack(
+        fit: StackFit.expand,
+        children: [
+          _PhotoWalk(progress: _travel, portrait: portrait),
+          AnimatedBuilder(
+            animation: _travel,
+            builder: (context, _) {
+              if (_travel.value >= .16) return const SizedBox.shrink();
+              return _Entrance(
+                progress: _travel.value / .16,
+                portrait: portrait,
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

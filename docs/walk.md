@@ -1,32 +1,44 @@
 # RITMA web walkthrough
 
-Flutter drives the WebGL 2 camera in `web/walk/club.js` from the tour position. The renderer draws on movement, resize or texture arrival. While stationary it uses no ongoing animation loop. The initial poster hides the first render. Small screens use an 860,000 pixel budget for the 3D layer. On small screens the floor reflection is restored once the camera rests. After repeated slow frames the renderer suspends floor reflections and scales that layer down. Flutter still draws the controls at the display resolution. After motion settles, the renderer restores a detailed frame.
+Flutter owns input, progress and navigation. The renderer in `tour/index.mjs` exposes `window.ritmaWalk(canvas)` and returns draw and dispose methods. The progress values 0, 1 and 2 correspond to the entrance, strength bay and reformer studio. The paused GSAP timeline in `tour/dolly.mjs` uses that progress directly. Three.js renders the camera path, sliding glass and timber doors, hardware and the changing reflection. Reduced motion uses still photographs. When WebGL2 is unavailable or the context is lost, the Flutter photo tour remains usable.
 
-The checked-in WebP assets are sufficient to run or build the app. The following tools are only for changing those assets.
-
-## Lighting
-
-`bounce.webp` stores indirect illumination and contact shadows for static rectangular surfaces. The client and offline baker share one deterministic surface layout. Rebuild this file after changing geometry, material identifiers, face order or packing. The moving doors use separate lighting.
-
-From the repository root, install the offline dependencies in isolated directories and run the baker. These examples use PowerShell.
+The compiled JS, compressed GLB and maps are checked into `web/walk`. A Flutter build requires neither Blender nor a local Node install. To edit the renderer, run these commands from the repository root.
 
 ```powershell
-New-Item -ItemType Directory -Force build/maps
-npm install --prefix build/materials sharp@0.35.6
-python -m pip install --target build/bake-tools numpy embreex
-$env:NODE_PATH = (Resolve-Path build/materials/node_modules).Path
-$env:PYTHONPATH = (Resolve-Path build/bake-tools).Path
-node scripts/walk_assets.cjs --lighting
+npm ci
+npm run tour:test
+npm run tour:build
 ```
 
-The bake uses Embree to trace a cosine-weighted hemisphere at each sample point and a secondary visibility ray toward the sun. Slatted walls, shelving and individual machines occlude those rays. Rendering uses a separate depth map for direct sunlight.
+The bundle carries GSAP licensing information in `club.js.LEGAL.txt`. Additional notices for Three.js and Meshoptimizer are in `THIRD_PARTY.txt`. Keep both alongside the compiled file.
+
+## Lighting and geometry
+
+`tour/geometry.mjs` generates the metre-scale shell, racks, equipment and light UVs for both the browser and Blender. The offline Python script imports this layout, constructs the extra bevelled hardware, exports the GLB, bakes static diffuse light with Blender Cycles (72 samples, direct and indirect, 2048 square) and renders a panoramic probe. The moving doors are excluded from the bake. The probe approximates the room's reflections on metal and glass. The browser adds tiled material maps, decals, shading and exterior foliage. The Blender scene is intended for lighting and geometry inspection.
+
+Rebake after changing geometry, face ordering, lightmap packing, hardware or lights. Install the bake tools in an isolated environment once. These commands assume PowerShell, uv and the npm dependencies above.
+
+```powershell
+uv venv build/blender --python 3.13
+uv pip install --python build/blender/Scripts/python.exe bpy==5.2.1 numpy==2.5.5
+$env:BLENDER_PYTHON = "$PWD/build/blender/Scripts/python.exe"
+npm run tour:bake
+npm run tour:build
+npm run tour:test
+```
+
+The intermediate scene and raw maps live in `build/maps`. The script uses gltfpack and sharp to generate `hardware.glb`, `cycles.webp` and `probe.webp`. To re-encode an existing bake, use `npm run tour:bake -- --encode`. For a quicker preview, set the CYCLES_SAMPLES environment variable to 12 and remove it before baking for release.
 
 ## Material sources
 
 The material textures come from [Poly Haven under CC0](https://polyhaven.com/license). The layers in order are [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer), [Rubber Tiles](https://polyhaven.com/a/rubber_tiles), [Marble 01](https://polyhaven.com/a/marble_01) and [Wood Floor](https://polyhaven.com/a/wood_floor).
 
-To repack the maps, save each source's 1K JPEG diffuse, OpenGL normal and roughness maps in `build/maps` as `<asset_id>-Diffuse.jpg`, `<asset_id>-nor_gl.jpg` and `<asset_id>-Rough.jpg`. Use the asset ID from the link, for example `wood_floor-Diffuse.jpg`. Run `node scripts/walk_assets.cjs --materials` with the Node path above. The script packs four independently tiled layers into `albedo.webp` and `surface.webp`. The latter stores the two tangent-space normal components and roughness.
+To repack the maps, save each source's 1K JPEG diffuse, OpenGL normal and roughness maps in `build/maps` as `<asset_id>-Diffuse.jpg`, `<asset_id>-nor_gl.jpg` and `<asset_id>-Rough.jpg`. Use the asset ID from the link, for example `wood_floor-Diffuse.jpg`. Run `node scripts/walk_assets.cjs --materials` after npm ci. The script packs four independently tiled layers into `albedo.webp` and `surface.webp`. The latter stores the two tangent-space normal components and roughness.
 
-## Review
+## Performance and review
+
+The tour draws on movement, asset arrival and resize. The 3D buffer is capped at 1.55 million pixels on large screens or 840,000 on small screens. Slow frames lower only the 3D resolution while moving. Small screens and slower devices skip the extra floor reflection pass during motion. A detailed frame is restored after 175 ms of inactivity. Flutter controls keep their native resolution.
+
+To compare against an existing preview in `build/web`, build with `flutter build web --release --no-web-resources-cdn --dart-define=ENABLE_DEMO_MODE=true --output "$PWD/build/hybrid"` and serve that separate folder on another local port.
 
 Try the release build at desktop and phone widths. Scroll slowly, reverse partway, pass through the studio threshold and check that the reflections track the camera. Disable animations to check the static scenes. Browser emulation checks layout only. Measure GPU performance on the intended devices.

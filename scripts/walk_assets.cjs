@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
 const sharp = require('sharp');
-const buildClub = require('../web/walk/club.js');
+fs.mkdirSync('build/maps', { recursive: true });
 const folder = 'build/maps';
 const output = 'web/walk';
 const layers = ['american_walnut_veneer', 'rubber_tiles', 'marble_01', 'wood_floor'];
@@ -34,16 +34,29 @@ async function materials() {
 
 async function lighting() {
   if (!process.argv.includes('--encode')) {
-    const { data, faces } = buildClub();
+    const { buildClub } = await import('../tour/geometry.mjs');
+    const { data, faces, lightUV } = buildClub();
     if (faces.some((face) => !face.x)) throw Error('Overflow in walk light atlas');
     fs.writeFileSync(join(folder, 'vertices.bin'), data);
-    fs.writeFileSync(join(folder, 'faces.json'), JSON.stringify(faces));
-    execFileSync('python', ['scripts/walk_light.py', folder], { stdio: 'inherit' });
+    fs.writeFileSync(join(folder, 'uv.bin'), lightUV);
+    execFileSync(process.env.BLENDER_PYTHON || 'python', ['scripts/walk_cycles.py'], { stdio: 'inherit' });
   }
+  execFileSync(process.execPath, [
+    'node_modules/gltfpack/cli.js',
+    '-i',
+    join(folder, 'hardware.glb'),
+    '-o',
+    join(output, 'hardware.glb'),
+    '-cc',
+    '-vp',
+    '16',
+  ]);
+  await sharp(join(folder, 'probe.png')).webp({ quality: 87 }).toFile(join(output, 'probe.webp'));
   const raw = { width: 2048, height: 2048, channels: 3 };
-  await sharp(fs.readFileSync(join(folder, 'bounce.bin')), { raw })
+  await sharp(fs.readFileSync(join(folder, 'cycles.bin')), { raw })
+    .blur(0.65)
     .webp({ quality: 93 })
-    .toFile(join(output, 'bounce.webp'));
+    .toFile(join(output, 'cycles.webp'));
 }
 
 (async () => {
