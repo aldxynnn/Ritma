@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ritma_spacing.dart';
+import '../theme/ritma_colors.dart';
 
 /// Editorial Kinetic KPI card with tabular figures, accent badge, and hairline border.
 class RitmaMetricTile extends StatelessWidget {
@@ -22,21 +22,23 @@ class RitmaMetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
-    final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(RitmaRadius.md),
-      side: BorderSide(
-        color: highlighted
-            ? accent.withValues(alpha: 0.6)
-            : theme.colorScheme.outline,
-        width: highlighted ? 1.25 : 1,
-      ),
-    );
-
+    final colors = theme.colorScheme;
+    final ink = highlighted ? RitmaColors.obsidian : colors.onSurface;
+    final secondary = highlighted
+        ? RitmaColors.charcoal
+        : colors.onSurfaceVariant;
     return Card(
-      shape: cardShape,
+      color: highlighted
+          ? RitmaColors.electricLime
+          : colors.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: highlighted ? RitmaColors.electricLime : colors.outline,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(RitmaSpacing.md),
+        padding: const EdgeInsets.all(15),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -46,56 +48,38 @@ class RitmaMetricTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
                   ),
                 ),
                 if (icon != null) ...[
-                  const SizedBox(width: RitmaSpacing.xs),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: highlighted
-                          ? theme.colorScheme.primaryContainer
-                          : theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(RitmaRadius.sm),
-                      border: Border.all(
-                        color: highlighted
-                            ? accent.withValues(alpha: 0.4)
-                            : theme.colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 16,
-                      color: highlighted
-                          ? theme.colorScheme.onPrimaryContainer
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  const SizedBox(width: 4),
+                  Icon(icon, size: 18, color: secondary),
                 ],
               ],
             ),
-            const SizedBox(height: RitmaSpacing.sm),
+            const SizedBox(height: 12),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: highlighted ? accent : theme.colorScheme.onSurface,
+                style: TextStyle(
+                  fontFamily: 'Anton',
+                  fontSize: 34,
+                  height: 1.2,
+                  color: ink,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
             if (caption != null) ...[
-              const SizedBox(height: RitmaSpacing.xxs),
+              const SizedBox(height: 6),
               Text(
                 caption!,
-                style: theme.textTheme.bodySmall,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: secondary),
               ),
             ],
           ],

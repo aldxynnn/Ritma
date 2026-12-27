@@ -52,6 +52,7 @@ class EquipmentOperationsScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'Equipment Assets',
                 subtitle: 'Branch-scoped machines, rigs, and reformers',
                 trailing: FilledButton.icon(

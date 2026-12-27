@@ -1,42 +1,40 @@
 import 'package:flutter/material.dart';
 
 /// Accessible, responsive typography scale for RITMA.
-///
-/// Uses platform-clean sans-serif fallback until final bundled display/body
-/// font families are approved in the visual direction review.
 abstract final class RitmaTypography {
   static TextTheme buildTextTheme(ColorScheme colorScheme) {
     final base = Typography.material2021().black.apply(
+      fontFamily: 'Manrope',
       bodyColor: colorScheme.onSurface,
       displayColor: colorScheme.onSurface,
     );
 
     return base.copyWith(
       displaySmall: base.displaySmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.6,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -1.2,
         height: 1.15,
       ),
       headlineMedium: base.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.4,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -1.0,
         height: 1.2,
       ),
       headlineSmall: base.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.65,
         height: 1.25,
       ),
       titleLarge: base.titleLarge?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         height: 1.3,
       ),
       titleMedium: base.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         height: 1.35,
       ),
       titleSmall: base.titleSmall?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         height: 1.35,
       ),
       bodyLarge: base.bodyLarge?.copyWith(height: 1.5),
@@ -46,7 +44,7 @@ abstract final class RitmaTypography {
         height: 1.4,
       ),
       labelLarge: base.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         letterSpacing: 0.1,
       ),
     );

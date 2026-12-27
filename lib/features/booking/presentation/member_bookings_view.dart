@@ -121,6 +121,7 @@ class _MemberBookingsListViewState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'My Bookings',
                 subtitle: 'Confirmed classes, waitlist position, and attendance history',
                 trailing: IconButton(

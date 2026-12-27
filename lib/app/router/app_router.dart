@@ -6,6 +6,7 @@ import '../../core/logging/app_logger.dart';
 import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/domain/auth_session_state.dart';
 import '../../features/auth/presentation/backend_setup_screen.dart';
+import '../../features/auth/presentation/club_tour.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/sign_in_screen.dart';
@@ -35,7 +36,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(activeWorkspaceProvider, (_, _) => refreshListenable.refresh());
 
   final router = GoRouter(
-    initialLocation: AppRoutes.signIn,
+    initialLocation: AppRoutes.tour,
     refreshListenable: refreshListenable,
     debugLogDiagnostics: false,
     redirect: (context, state) {
@@ -55,7 +56,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      final isAuthRoute = path.startsWith('/auth');
+      final isAuthRoute = path.startsWith('/auth') || path == AppRoutes.tour;
       if (authAsync.hasError && !authAsync.isLoading) {
         return isAuthRoute ? null : AppRoutes.signIn;
       }
@@ -95,6 +96,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: AppRoutes.tour,
+        builder: (context, state) => const ClubTour(),
+      ),
       GoRoute(
         path: AppRoutes.setup,
         builder: (context, state) => const BackendSetupScreen(),

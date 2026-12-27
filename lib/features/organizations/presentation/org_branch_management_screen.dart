@@ -42,6 +42,7 @@ class OrgBranchManagementScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 RitmaSectionHeader(
+                  page: true,
                   title: 'Branches',
                   subtitle:
                       'Physical facilities within ${workspace.organizationName}',

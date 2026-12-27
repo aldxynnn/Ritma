@@ -88,6 +88,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(themeModeProvider), ThemeMode.dark);
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch to light theme'));
       await tester.pumpAndSettle();
       expect(container.read(themeModeProvider), ThemeMode.light);
@@ -119,10 +121,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Showcase Demo Accounts (Live Cloud)'), findsOneWidget);
-      expect(
-        find.text('One platform.\nEvery fitness business.'),
-        findsOneWidget,
-      );
+      expect(find.text('BACK IN\nRHYTHM.'), findsOneWidget);
 
       await tester.tap(find.text('Owner (Multi-Role)'));
       await tester.pump();

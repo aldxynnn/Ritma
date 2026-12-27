@@ -153,11 +153,18 @@ class OpsShell extends ConsumerWidget {
         appBarActions: [
           const ThemeModeToggleButton(),
           const NotificationsBellButton(),
-          TextButton.icon(
-            onPressed: () => context.go(AppRoutes.workspaces),
-            icon: const Icon(Icons.swap_horiz, size: 18),
-            label: const Text('Switch'),
-          ),
+          if (MediaQuery.sizeOf(context).width < 660)
+            IconButton(
+              tooltip: 'Switch Workspace',
+              onPressed: () => context.go(AppRoutes.workspaces),
+              icon: const Icon(Icons.swap_horiz),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: () => context.go(AppRoutes.workspaces),
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              label: const Text('Switch'),
+            ),
         ],
         railHeader: workspace != null
             ? Column(

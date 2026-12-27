@@ -32,124 +32,121 @@ class MembersDirectoryView extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      children: [
-        RitmaPageContainer(
-          maxWidth: 1200,
-          padding: const EdgeInsets.fromLTRB(
-            RitmaSpacing.md,
-            RitmaSpacing.md,
-            RitmaSpacing.md,
-            RitmaSpacing.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RitmaSectionHeader(
-                title: 'Member Directory',
-                subtitle: 'Branch-scoped member profiles, status, claim onboarding, and entitlements',
-                trailing: canWriteMembers
-                    ? FilledButton.icon(
-                        onPressed: () => _showRegisterMemberDialog(
-                          context,
-                          ref,
-                          workspace.organizationId,
-                          workspace.branchId,
-                        ),
-                        icon: const Icon(Icons.person_add_outlined, size: 18),
-                        label: const Text('Register'),
-                      )
-                    : null,
-              ),
-              const SizedBox(height: RitmaSpacing.sm),
-              const _MemberSearchField(),
-              const SizedBox(height: RitmaSpacing.xs),
-              Wrap(
-                spacing: RitmaSpacing.xs,
-                runSpacing: RitmaSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  FilterChip(
-                    label: const Text('All'),
-                    selected: statusFilter == null,
-                    onSelected: (_) => ref
-                        .read(memberStatusFilterProvider.notifier)
-                        .setStatus(null),
-                  ),
-                  ...[
-                    MemberStatus.active,
-                    MemberStatus.frozen,
-                    MemberStatus.suspended,
-                    MemberStatus.archived,
-                  ].map(
-                    (st) => FilterChip(
-                      label: Text(st.displayLabel),
-                      selected: statusFilter == st,
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        SliverToBoxAdapter(
+          child: RitmaPageContainer(
+            maxWidth: 1200,
+            padding: const EdgeInsets.fromLTRB(
+              RitmaSpacing.md,
+              RitmaSpacing.md,
+              RitmaSpacing.md,
+              RitmaSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RitmaSectionHeader(
+                  page: true,
+                  title: 'Member Directory',
+                  subtitle:
+                      'Manage profiles, access and memberships by branch.',
+                  trailing: canWriteMembers
+                      ? FilledButton.icon(
+                          onPressed: () => _showRegisterMemberDialog(
+                            context,
+                            ref,
+                            workspace.organizationId,
+                            workspace.branchId,
+                          ),
+                          icon: const Icon(Icons.person_add_outlined, size: 18),
+                          label: const Text('Register'),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: RitmaSpacing.sm),
+                const _MemberSearchField(),
+                const SizedBox(height: RitmaSpacing.xs),
+                Wrap(
+                  spacing: RitmaSpacing.xs,
+                  runSpacing: RitmaSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilterChip(
+                      label: const Text('All'),
+                      selected: statusFilter == null,
                       onSelected: (_) => ref
                           .read(memberStatusFilterProvider.notifier)
-                          .setStatus(statusFilter == st ? null : st),
+                          .setStatus(null),
                     ),
-                  ),
-                  if (membersAsync.asData?.value case final list?) ...[
-                    RitmaStatusPill(
-                      label: '${list.length} shown',
-                      icon: Icons.groups_outlined,
+                    ...[
+                      MemberStatus.active,
+                      MemberStatus.frozen,
+                      MemberStatus.suspended,
+                      MemberStatus.archived,
+                    ].map(
+                      (st) => FilterChip(
+                        label: Text(st.displayLabel),
+                        selected: statusFilter == st,
+                        onSelected: (_) => ref
+                            .read(memberStatusFilterProvider.notifier)
+                            .setStatus(statusFilter == st ? null : st),
+                      ),
                     ),
+                    if (membersAsync.asData?.value case final list?) ...[
+                      RitmaStatusPill(
+                        label: '${list.length} shown',
+                        icon: Icons.groups_outlined,
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AsyncStateView<List<MemberModel>>(
-            value: membersAsync,
-            isEmpty: (list) => list.isEmpty,
-            emptyTitle: 'No members found',
-            emptyMessage: 'Register a member or clear search filters.',
-            onRetry: () => ref.invalidate(membersListProvider),
-            data: (members) => ListView.separated(
-              padding: const EdgeInsets.only(bottom: RitmaSpacing.lg),
-              itemCount: members.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: RitmaSpacing.xs),
-              itemBuilder: (context, index) {
-                final m = members[index];
-                return RitmaPageContainer(
-                  maxWidth: 1200,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: RitmaSpacing.md,
-                  ),
-                  child: Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        child: Text(
-                          m.fullName.isNotEmpty
-                              ? m.fullName[0].toUpperCase()
-                              : 'M',
-                        ),
-                      ),
-                      title: Text(m.fullName),
-                      subtitle: Text(
-                        '${m.memberCode}${m.email != null ? ' • ${m.email}' : ''}${m.userId == null ? ' • Unclaimed' : ''}',
-                      ),
-                      trailing: RitmaStatusPill(
-                        label: m.status.displayLabel,
-                        tone: m.status == MemberStatus.active
-                            ? RitmaPillTone.success
-                            : m.status == MemberStatus.frozen
-                            ? RitmaPillTone.warning
-                            : RitmaPillTone.danger,
-                      ),
-                      onTap: () => _openMemberDetail(context, m),
-                    ),
-                  ),
-                );
-              },
+                ),
+              ],
             ),
           ),
         ),
       ],
+      body: AsyncStateView<List<MemberModel>>(
+        value: membersAsync,
+        isEmpty: (list) => list.isEmpty,
+        emptyTitle: 'No members found',
+        emptyMessage: 'Register a member or clear search filters.',
+        onRetry: () => ref.invalidate(membersListProvider),
+        data: (members) => ListView.separated(
+          padding: const EdgeInsets.only(bottom: RitmaSpacing.lg),
+          itemCount: members.length,
+          separatorBuilder: (_, _) => const SizedBox(height: RitmaSpacing.xs),
+          itemBuilder: (context, index) {
+            final m = members[index];
+            return RitmaPageContainer(
+              maxWidth: 1200,
+              padding: const EdgeInsets.symmetric(horizontal: RitmaSpacing.md),
+              child: Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    child: Text(
+                      m.fullName.isNotEmpty ? m.fullName[0].toUpperCase() : 'M',
+                    ),
+                  ),
+                  title: Text(m.fullName),
+                  subtitle: Text(
+                    '${m.memberCode}${m.email != null ? ' • ${m.email}' : ''}${m.userId == null ? ' • Unclaimed' : ''}',
+                  ),
+                  trailing: RitmaStatusPill(
+                    label: m.status.displayLabel,
+                    tone: m.status == MemberStatus.active
+                        ? RitmaPillTone.success
+                        : m.status == MemberStatus.frozen
+                        ? RitmaPillTone.warning
+                        : RitmaPillTone.danger,
+                  ),
+                  onTap: () => _openMemberDetail(context, m),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 

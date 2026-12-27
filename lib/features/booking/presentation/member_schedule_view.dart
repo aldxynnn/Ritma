@@ -6,9 +6,11 @@ import '../../../core/state/ritma_sync.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/utils/ritma_timezone.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/ritma_page_container.dart';
 import '../../../core/widgets/ritma_section_header.dart';
 import '../../../core/widgets/ritma_status_pill.dart';
+import '../../../core/widgets/space_view.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../organizations/application/organization_providers.dart';
 import '../../organizations/domain/branch_model.dart';
@@ -92,6 +94,7 @@ class _MemberScheduleBrowseViewState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'Class Schedule',
                 subtitle: 'Reserve studio classes and track live capacity',
                 trailing: IconButton(
@@ -159,108 +162,158 @@ class _MemberScheduleBrowseViewState
                                     .toDouble()
                               : 0.0;
 
+                          final artwork = ClassArtwork.forTitle(session.title);
                           return SizedBox(
                             width: cardWidth,
                             child: Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(RitmaSpacing.md),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Wrap(
-                                      spacing: RitmaSpacing.xs,
-                                      runSpacing: RitmaSpacing.xs,
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Ink.image(
+                                    image: AssetImage(artwork.photo),
+                                    fit: BoxFit.cover,
+                                    alignment: const Alignment(0, -.55),
+                                    height: 148,
+                                    child: artwork == ClassArtwork.training
+                                        ? null
+                                        : Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  backgroundColor:
+                                                      Colors.black87,
+                                                  foregroundColor: Colors.white,
+                                                  side: const BorderSide(
+                                                    color: Colors.white30,
+                                                  ),
+                                                ),
+                                                onPressed: () => showSpaceView(
+                                                  context,
+                                                  studio:
+                                                      artwork ==
+                                                      ClassArtwork.studio,
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.open_in_full,
+                                                  size: 16,
+                                                ),
+                                                label: const Text(
+                                                  'Space preview',
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(
+                                      RitmaSpacing.md,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        RitmaStatusPill(
-                                          label: branchName,
-                                          icon: Icons.place_outlined,
+                                        Wrap(
+                                          spacing: RitmaSpacing.xs,
+                                          runSpacing: RitmaSpacing.xs,
+                                          children: [
+                                            RitmaStatusPill(
+                                              label: branchName,
+                                              icon: Icons.place_outlined,
+                                            ),
+                                            RitmaStatusPill(
+                                              label: session.isFull
+                                                  ? 'Full (Waitlist)'
+                                                  : '${session.remainingSpots} spots left',
+                                              tone: session.isFull
+                                                  ? RitmaPillTone.warning
+                                                  : RitmaPillTone.success,
+                                            ),
+                                            RitmaStatusPill(
+                                              label:
+                                                  '${session.creditCost} credit',
+                                              tone: RitmaPillTone.lime,
+                                            ),
+                                          ],
                                         ),
-                                        RitmaStatusPill(
-                                          label: session.isFull
-                                              ? 'Full (Waitlist)'
-                                              : '${session.remainingSpots} spots left',
-                                          tone: session.isFull
-                                              ? RitmaPillTone.warning
-                                              : RitmaPillTone.success,
+                                        const SizedBox(height: RitmaSpacing.sm),
+                                        Text(
+                                          session.title,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge,
                                         ),
-                                        RitmaStatusPill(
-                                          label: '${session.creditCost} credit',
-                                          tone: RitmaPillTone.lime,
+                                        const SizedBox(
+                                          height: RitmaSpacing.xxs,
                                         ),
+                                        Text(
+                                          '${RitmaTimezone.formatDateTime(session.startsAt, branchTzMap[session.branchId] ?? orgTz, includeZone: false)} – ${RitmaTimezone.formatTime(session.endsAt, branchTzMap[session.branchId] ?? orgTz, includeZone: true)}'
+                                          '${session.instructorDisplayName.isNotEmpty ? ' • ${session.instructorDisplayName}' : ''}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                        const SizedBox(height: RitmaSpacing.xs),
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            RitmaRadius.sm,
+                                          ),
+                                          child: LinearProgressIndicator(
+                                            value: ratio,
+                                            minHeight: 5,
+                                            backgroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .surface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: RitmaSpacing.sm),
+                                        if (activeBooking != null)
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: RitmaStatusPill(
+                                              label:
+                                                  activeBooking.status ==
+                                                      BookingStatus.waitlisted
+                                                  ? 'Waitlisted #${activeBooking.waitlistPosition ?? '-'}'
+                                                  : 'Booked',
+                                              icon: Icons.event_available,
+                                              tone:
+                                                  activeBooking.status ==
+                                                      BookingStatus.waitlisted
+                                                  ? RitmaPillTone.warning
+                                                  : RitmaPillTone.success,
+                                            ),
+                                          )
+                                        else if (memberId != null)
+                                          FilledButton.icon(
+                                            onPressed: busy
+                                                ? null
+                                                : () => _bookSession(
+                                                    orgId: workspace
+                                                        .organizationId,
+                                                    memberId: memberId,
+                                                    session: session,
+                                                  ),
+                                            icon: Icon(
+                                              session.isFull
+                                                  ? Icons.hourglass_top
+                                                  : Icons.add_task,
+                                              size: 18,
+                                            ),
+                                            label: Text(
+                                              busy
+                                                  ? 'Reserving...'
+                                                  : session.isFull
+                                                  ? 'Join Waitlist'
+                                                  : 'Book Class',
+                                            ),
+                                          ),
                                       ],
                                     ),
-                                    const SizedBox(height: RitmaSpacing.sm),
-                                    Text(
-                                      session.title,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
-                                    ),
-                                    const SizedBox(height: RitmaSpacing.xxs),
-                                    Text(
-                                      '${RitmaTimezone.formatDateTime(session.startsAt, branchTzMap[session.branchId] ?? orgTz, includeZone: false)} – ${RitmaTimezone.formatTime(session.endsAt, branchTzMap[session.branchId] ?? orgTz, includeZone: true)}'
-                                      '${session.instructorDisplayName.isNotEmpty ? ' • ${session.instructorDisplayName}' : ''}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                    const SizedBox(height: RitmaSpacing.xs),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(
-                                        RitmaRadius.sm,
-                                      ),
-                                      child: LinearProgressIndicator(
-                                        value: ratio,
-                                        minHeight: 5,
-                                        backgroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .surface,
-                                      ),
-                                    ),
-                                    const SizedBox(height: RitmaSpacing.sm),
-                                    if (activeBooking != null)
-                                      Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: RitmaStatusPill(
-                                          label:
-                                              activeBooking.status ==
-                                                  BookingStatus.waitlisted
-                                              ? 'Waitlisted #${activeBooking.waitlistPosition ?? '-'}'
-                                              : 'Booked',
-                                          icon: Icons.event_available,
-                                          tone:
-                                              activeBooking.status ==
-                                                  BookingStatus.waitlisted
-                                              ? RitmaPillTone.warning
-                                              : RitmaPillTone.success,
-                                        ),
-                                      )
-                                    else if (memberId != null)
-                                      FilledButton.icon(
-                                        onPressed: busy
-                                            ? null
-                                            : () => _bookSession(
-                                                orgId: workspace.organizationId,
-                                                memberId: memberId,
-                                                session: session,
-                                              ),
-                                        icon: Icon(
-                                          session.isFull
-                                              ? Icons.hourglass_top
-                                              : Icons.add_task,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          busy
-                                              ? 'Reserving...'
-                                              : session.isFull
-                                              ? 'Join Waitlist'
-                                              : 'Book Class',
-                                        ),
-                                      ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           );

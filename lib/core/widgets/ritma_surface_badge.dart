@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_env_provider.dart';
+import '../theme/ritma_colors.dart';
 import '../theme/ritma_spacing.dart';
-import '../theme/ritma_status_colors.dart';
 
 /// Displays an explicit, unmistakable banner whenever non-production Demo
 /// Sandbox mode is active without live Supabase credentials.
 class RitmaSurfaceBadge extends ConsumerWidget {
-  const RitmaSurfaceBadge({super.key});
+  const RitmaSurfaceBadge({super.key, this.inline = false});
+  final bool inline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,30 +21,42 @@ class RitmaSurfaceBadge extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final status = context.statusColors;
     return Container(
-      width: double.infinity,
+      width: inline ? null : double.infinity,
+      margin: inline ? const EdgeInsets.only(right: 16) : null,
       padding: const EdgeInsets.symmetric(
         horizontal: RitmaSpacing.md,
         vertical: RitmaSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: status.warningBg,
-        border: Border(
-          bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
-        ),
+        color: RitmaColors.obsidian,
+        borderRadius: inline ? BorderRadius.circular(24) : null,
+        border: inline
+            ? Border.all(color: RitmaColors.darkBorder)
+            : Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
       ),
       child: Row(
+        mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.science_outlined, size: 16, color: status.warningFg),
+          const Icon(
+            Icons.science_outlined,
+            size: 16,
+            color: RitmaColors.electricLime,
+          ),
           const SizedBox(width: RitmaSpacing.xs),
           Flexible(
             child: Text(
-              'DEMO SANDBOX MODE — Local in-memory preview (not connected to live Supabase)',
+              'DEMO SANDBOX MODE   /   Local data only',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: status.warningFg,
-                fontWeight: FontWeight.w600,
+                color: RitmaColors.electricLime,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .85,
+                fontSize: 10,
               ),
               textAlign: TextAlign.center,
             ),

@@ -113,25 +113,26 @@ class _OpsMembersViewState extends ConsumerState<OpsMembersView> {
         ref.watch(hasPermissionProvider('package.manage')) ||
         ref.watch(hasPermissionProvider('entitlement.assign'));
     final canPayments = ref.watch(hasPermissionProvider('payment.read'));
+    final compact = MediaQuery.sizeOf(context).width < 520;
 
     final segments = <ButtonSegment<int>>[
       if (canMembers)
-        const ButtonSegment<int>(
+        ButtonSegment<int>(
           value: 0,
-          icon: Icon(Icons.people_outline),
-          label: Text('Members'),
+          icon: compact ? null : const Icon(Icons.people_outline),
+          label: const Text('Members'),
         ),
       if (canPackages)
-        const ButtonSegment<int>(
+        ButtonSegment<int>(
           value: 1,
-          icon: Icon(Icons.inventory_2_outlined),
-          label: Text('Packages'),
+          icon: compact ? null : const Icon(Icons.inventory_2_outlined),
+          label: const Text('Packages'),
         ),
       if (canPayments)
-        const ButtonSegment<int>(
+        ButtonSegment<int>(
           value: 2,
-          icon: Icon(Icons.receipt_long_outlined),
-          label: Text('Payments'),
+          icon: compact ? null : const Icon(Icons.receipt_long_outlined),
+          label: const Text('Payments'),
         ),
     ];
 
@@ -159,6 +160,12 @@ class _OpsMembersViewState extends ConsumerState<OpsMembersView> {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SegmentedButton<int>(
+                showSelectedIcon: !compact,
+                style: compact
+                    ? SegmentedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      )
+                    : null,
                 segments: segments,
                 selected: <int>{activeTab},
                 onSelectionChanged: (values) =>

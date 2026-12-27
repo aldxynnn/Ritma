@@ -53,6 +53,7 @@ class _PackagesCatalogViewState extends ConsumerState<PackagesCatalogView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'Commercial Packages & Entitlement Rules',
                 subtitle: 'Gym memberships, credit-based class packs, PT packs, and hybrid packages remain strictly separated by entitlement kind.',
                 trailing: canManagePackages

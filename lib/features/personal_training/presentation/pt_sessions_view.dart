@@ -62,6 +62,7 @@ class PtSessionsView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'Personal Training',
                 subtitle:
                     '1-on-1 coaching sessions backed strictly by PT Credits',

@@ -7,6 +7,7 @@ import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/theme/ritma_status_colors.dart';
 import '../../../core/utils/ritma_timezone.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/ritma_page_container.dart';
 import '../../../core/widgets/ritma_section_header.dart';
 import '../../../core/widgets/ritma_status_pill.dart';
@@ -73,6 +74,7 @@ class _OpsScheduleRosterViewState extends ConsumerState<OpsScheduleRosterView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'Schedules & Live Roster',
                 subtitle: isInstructorOnly
                     ? 'Classes assigned directly to you and live attendance roster'
@@ -183,6 +185,43 @@ class _OpsScheduleRosterViewState extends ConsumerState<OpsScheduleRosterView> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    ClubPanel(
+                                      photo: ClassArtwork.forTitle(
+                                        session.title,
+                                      ).photo,
+                                      shade: .32,
+                                      alignment: const Alignment(0, -.55),
+                                      padding: 16,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            session.title,
+                                            style: const TextStyle(
+                                              fontFamily: 'Anton',
+                                              fontSize: 25,
+                                              height: 1.25,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            '${RitmaTimezone.formatDateTime(session.startsAt, tz)}'
+                                            '${session.instructorDisplayName.isNotEmpty ? ' • ${session.instructorDisplayName}' : ''}'
+                                            '${roomLabel != null ? ' • $roomLabel' : ''}',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: RitmaSpacing.sm),
                                     Wrap(
                                       spacing: RitmaSpacing.xs,
                                       runSpacing: RitmaSpacing.xs,
@@ -214,22 +253,6 @@ class _OpsScheduleRosterViewState extends ConsumerState<OpsScheduleRosterView> {
                                             icon: Icons.queue_outlined,
                                           ),
                                       ],
-                                    ),
-                                    const SizedBox(height: RitmaSpacing.sm),
-                                    Text(
-                                      session.title,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
-                                    ),
-                                    const SizedBox(height: RitmaSpacing.xxs),
-                                    Text(
-                                      '${RitmaTimezone.formatDateTime(session.startsAt, tz)}'
-                                      '${session.instructorDisplayName.isNotEmpty ? ' • ${session.instructorDisplayName}' : ''}'
-                                      '${roomLabel != null ? ' • $roomLabel' : ''}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
                                     ),
                                     if (!cancelled) ...[
                                       const SizedBox(height: RitmaSpacing.xs),
