@@ -8,7 +8,8 @@ import '../theme/ritma_spacing.dart';
 /// Displays an explicit, unmistakable banner whenever non-production Demo
 /// Sandbox mode is active without live Supabase credentials.
 class RitmaSurfaceBadge extends ConsumerWidget {
-  const RitmaSurfaceBadge({super.key});
+  const RitmaSurfaceBadge({super.key, this.inline = false});
+  final bool inline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,18 +22,25 @@ class RitmaSurfaceBadge extends ConsumerWidget {
     }
 
     return Container(
-      width: double.infinity,
+      width: inline ? null : double.infinity,
+      margin: inline ? const EdgeInsets.only(right: 16) : null,
       padding: const EdgeInsets.symmetric(
         horizontal: RitmaSpacing.md,
         vertical: RitmaSpacing.xs,
       ),
       decoration: BoxDecoration(
         color: RitmaColors.obsidian,
-        border: Border(
-          bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
-        ),
+        borderRadius: inline ? BorderRadius.circular(24) : null,
+        border: inline
+            ? Border.all(color: RitmaColors.darkBorder)
+            : Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
       ),
       child: Row(
+        mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(
@@ -47,7 +55,8 @@ class RitmaSurfaceBadge extends ConsumerWidget {
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: RitmaColors.electricLime,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 1,
+                letterSpacing: .85,
+                fontSize: 10,
               ),
               textAlign: TextAlign.center,
             ),

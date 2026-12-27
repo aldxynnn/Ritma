@@ -10,10 +10,36 @@ abstract final class ClubImages {
   static const reformer = 'assets/images/reformer.jpg';
 }
 
+enum ClassArtwork {
+  studio(ClubImages.studio),
+  gym(ClubImages.gym),
+  training(ClubImages.training);
+
+  const ClassArtwork(this.photo);
+  final String photo;
+
+  static final _studio = RegExp('pilates|reformer', caseSensitive: false);
+  static final _gym = RegExp(
+    'barbell|strength|weightlifting|conditioning|hiit',
+    caseSensitive: false,
+  );
+
+  static ClassArtwork forTitle(String title) {
+    if (_studio.hasMatch(title)) return studio;
+    if (_gym.hasMatch(title)) return gym;
+    return training;
+  }
+}
+
 class RitmaBrand extends StatelessWidget {
-  const RitmaBrand({super.key, this.size = 26, this.onPhoto = false});
+  const RitmaBrand({
+    super.key,
+    this.size = 26,
+    this.onPhoto = false,
+    this.markOnly = false,
+  });
   final double size;
-  final bool onPhoto;
+  final bool onPhoto, markOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -36,19 +62,20 @@ class RitmaBrand extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(width: size * .36),
-        Text(
-          'RITMA',
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontFamily: 'Manrope',
-            fontWeight: FontWeight.w800,
-            fontSize: size,
-            letterSpacing: -size * .04,
-            height: 1,
-            color: dark ? Colors.white : RitmaColors.graphite,
+        if (!markOnly) SizedBox(width: size * .36),
+        if (!markOnly)
+          Text(
+            'RITMA',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              fontWeight: FontWeight.w800,
+              fontSize: size,
+              letterSpacing: -size * .04,
+              height: 1,
+              color: dark ? Colors.white : RitmaColors.graphite,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -61,11 +88,13 @@ class ClubPanel extends StatelessWidget {
     required this.photo,
     required this.child,
     this.padding = 20,
+    this.alignment = const Alignment(.42, -.32),
     this.shade = .42,
   });
   final String photo;
   final Widget child;
   final double padding;
+  final Alignment alignment;
   final double shade;
 
   @override
@@ -77,7 +106,7 @@ class ClubPanel extends StatelessWidget {
         image: DecorationImage(
           image: AssetImage(photo),
           fit: BoxFit.cover,
-          alignment: const Alignment(.42, -.32),
+          alignment: alignment,
         ),
       ),
       child: DecoratedBox(

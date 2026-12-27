@@ -6,6 +6,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../core/state/ritma_sync.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/theme/theme_mode_provider.dart';
+import '../../../core/widgets/ritma_brand.dart';
 import '../../../core/widgets/ritma_section_header.dart';
 import '../../../core/widgets/ritma_status_pill.dart';
 import '../../members/application/member_providers.dart';
@@ -145,10 +146,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       padding: const EdgeInsets.all(RitmaSpacing.lg),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: 840),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (session is AuthenticatedSession) ...[
+                ClubPanel(
+                  photo: workspace?.isOperationsSurface == true
+                      ? ClubImages.gym
+                      : ClubImages.studio,
+                  shade: .27,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const RitmaBrand(onPhoto: true, size: 18),
+                      const SizedBox(height: 26),
+                      Text(
+                        session.profile.fullName.trim().isNotEmpty
+                            ? session.profile.fullName
+                            : session.user.email,
+                        style: const TextStyle(
+                          fontFamily: 'Anton',
+                          fontSize: 34,
+                          height: 1.17,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               if (workspace != null) ...[
                 Card(
                   child: Padding(

@@ -262,6 +262,7 @@ class _FrontDeskCheckInViewState extends ConsumerState<FrontDeskCheckInView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const RitmaSectionHeader(
+              page: true,
               title: 'Front-Desk Facility Check-In',
               subtitle: 'Scan rotating QR passes via camera or token, enforce entitlements, and monitor occupancy',
             ),

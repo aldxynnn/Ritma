@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/theme/ritma_colors.dart';
 import '../../../core/theme/ritma_spacing.dart';
 import '../../../core/utils/ritma_timezone.dart';
 import '../../../core/widgets/async_state_view.dart';
@@ -46,6 +47,15 @@ class LiveOpsDashboardView extends ConsumerWidget {
             workspace.hasPermission('member.read') ||
             workspace.hasPermission('booking.read'));
     final scopedOrgBranch = workspace?.branchId ?? selectedBranchFilter;
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    void exportReport() {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => ReportExportSheet(branchId: scopedOrgBranch),
+      );
+    }
+
     final branchFilterLabel = workspace?.branchId != null
         ? workspace!.scopeLabel
         : (selectedBranchFilter == null
@@ -71,68 +81,177 @@ class LiveOpsDashboardView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Reveal(
-                child: ClubPanel(
-                  photo: ClubImages.gym,
-                  shade: .5,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const RitmaStatusPill(
-                        label: 'Operations Console',
-                        icon: Icons.analytics_outlined,
-                        tone: RitmaPillTone.lime,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final compact = box.maxWidth < 660;
+                    final actionPadding = EdgeInsets.symmetric(
+                      horizontal: compact ? 9 : 18,
+                    );
+                    final actionText = compact
+                        ? const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : null;
+                    final outline = OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.black45,
+                      side: const BorderSide(color: Colors.white54),
+                      padding: actionPadding,
+                      textStyle: actionText,
+                    );
+                    final date = DateFormat('EEEE, d MMMM').format(
+                      RitmaTimezone.toOrgWallClock(
+                        DateTime.now(),
+                        branches
+                                .where((b) => b.id == scopedOrgBranch)
+                                .firstOrNull
+                                ?.timezone ??
+                            org?.timezone,
                       ),
-                      const SizedBox(height: 24),
-                      Text(
-                        DateFormat('EEEE, d MMMM').format(
-                          RitmaTimezone.toOrgWallClock(
-                            DateTime.now(),
-                            branches
-                                    .where((b) => b.id == scopedOrgBranch)
-                                    .firstOrNull
-                                    ?.timezone ??
-                                org?.timezone,
+                    );
+                    return ClubPanel(
+                      photo: ClubImages.gym,
+                      shade: compact ? .45 : .15,
+                      padding: compact ? 14 : 28,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 26,
+                                height: 2,
+                                color: RitmaColors.electricLime,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  date.toUpperCase(),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    letterSpacing: 1.65,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
+                          const SizedBox(height: 12),
+                          Text(
+                            'Operations Console',
+                            style: TextStyle(
+                              fontFamily: 'Anton',
+                              fontSize: compact ? 34 : 50,
+                              height: 1.12,
                               color: Colors.white,
-                              fontWeight: FontWeight.w800,
                             ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            [
+                              branchFilterLabel,
+                              if (workspace != null) workspace.organizationName,
+                            ].join('  /  '),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          if (workspace != null)
+                            Wrap(
+                              spacing: RitmaSpacing.xs,
+                              runSpacing: RitmaSpacing.xs,
+                              children: [
+                                if (workspace.hasPermission('checkin.perform'))
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: RitmaColors.electricLime,
+                                      foregroundColor: RitmaColors.obsidian,
+                                      padding: actionPadding,
+                                      textStyle: actionText,
+                                    ),
+                                    onPressed: () =>
+                                        context.go(AppRoutes.opsCheckIn),
+                                    icon: const Icon(
+                                      Icons.qr_code_scanner,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Desk Check-In'),
+                                  ),
+                                if (workspace.hasPermission(
+                                      'schedule.manage',
+                                    ) ||
+                                    workspace.hasPermission('booking.read'))
+                                  OutlinedButton.icon(
+                                    style: outline,
+                                    onPressed: () =>
+                                        context.go(AppRoutes.opsSchedule),
+                                    icon: const Icon(
+                                      Icons.event_note_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Class Schedule'),
+                                  ),
+                                if (workspace.hasPermission('member.read'))
+                                  OutlinedButton.icon(
+                                    style: outline,
+                                    onPressed: () =>
+                                        context.go(AppRoutes.opsMembers),
+                                    icon: const Icon(
+                                      Icons.people_outline,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Member Directory'),
+                                  ),
+                              ],
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        [
-                          branchFilterLabel,
-                          if (workspace != null) workspace.organizationName,
-                        ].join('  /  '),
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: Colors.white),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 12,
                 spacing: 12,
+                runSpacing: 12,
                 children: [
+                  SegmentedButton<int>(
+                    showSelectedIcon: !phone,
+                    segments: const [
+                      ButtonSegment<int>(value: 7, label: Text('7 Days')),
+                      ButtonSegment<int>(value: 30, label: Text('30 Days')),
+                    ],
+                    selected: <int>{windowDays},
+                    onSelectionChanged: (selection) {
+                      if (selection.isNotEmpty) {
+                        ref
+                            .read(dashboardWindowDaysProvider.notifier)
+                            .setWindow(selection.first);
+                      }
+                    },
+                  ),
+
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     alignment: WrapAlignment.start,
                     spacing: 4,
                     children: [
-                      if (canExport)
+                      if (canExport && phone)
+                        IconButton(
+                          onPressed: exportReport,
+                          tooltip: 'Export Report',
+                          icon: const Icon(Icons.download_outlined),
+                        )
+                      else if (canExport)
                         OutlinedButton.icon(
-                          onPressed: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (_) =>
-                                ReportExportSheet(branchId: scopedOrgBranch),
-                          ),
+                          onPressed: exportReport,
                           icon: const Icon(Icons.download_outlined, size: 18),
                           label: const Text('Export Report'),
                         ),
@@ -151,7 +270,7 @@ class LiveOpsDashboardView extends ConsumerWidget {
                       workspace.branchId == null &&
                       branches.isNotEmpty)
                     SizedBox(
-                      width: 320,
+                      width: phone ? double.infinity : 284,
                       child: DropdownButtonFormField<String?>(
                         key: ValueKey(
                           'dash-branch-${selectedBranchFilter ?? 'all'}',
@@ -185,59 +304,7 @@ class LiveOpsDashboardView extends ConsumerWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: RitmaSpacing.sm,
-                runSpacing: RitmaSpacing.sm,
-                children: [
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment<int>(value: 7, label: Text('7 Days')),
-                      ButtonSegment<int>(value: 30, label: Text('30 Days')),
-                    ],
-                    selected: <int>{windowDays},
-                    onSelectionChanged: (selection) {
-                      if (selection.isNotEmpty) {
-                        ref
-                            .read(dashboardWindowDaysProvider.notifier)
-                            .setWindow(selection.first);
-                      }
-                    },
-                  ),
-                  if (workspace != null)
-                    Wrap(
-                      spacing: RitmaSpacing.xs,
-                      runSpacing: RitmaSpacing.xs,
-                      children: [
-                        if (workspace.hasPermission('checkin.perform'))
-                          FilledButton.icon(
-                            onPressed: () => context.go(AppRoutes.opsCheckIn),
-                            icon: const Icon(Icons.qr_code_scanner, size: 18),
-                            label: const Text('Desk Check-In'),
-                          ),
-                        if (workspace.hasPermission('schedule.manage') ||
-                            workspace.hasPermission('booking.read'))
-                          OutlinedButton.icon(
-                            onPressed: () => context.go(AppRoutes.opsSchedule),
-                            icon: const Icon(
-                              Icons.event_note_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('Class Schedule'),
-                          ),
-                        if (workspace.hasPermission('member.read'))
-                          OutlinedButton.icon(
-                            onPressed: () => context.go(AppRoutes.opsMembers),
-                            icon: const Icon(Icons.people_outline, size: 18),
-                            label: const Text('Member Directory'),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-              const SizedBox(height: RitmaSpacing.md),
+              const SizedBox(height: 16),
               AsyncStateView<OperationalMetricsModel>(
                 value: metricsAsync,
                 onRetry: () => ref.invalidate(operationalMetricsProvider),
@@ -246,13 +313,13 @@ class LiveOpsDashboardView extends ConsumerWidget {
                     RitmaMetricTile(
                       label: 'Active Members',
                       value: numFmt.format(metrics.activeMembers),
-                      caption: 'Scoped roster',
+                      caption: 'Current roster',
                       icon: Icons.people_outline,
                     ),
                     RitmaMetricTile(
                       label: "Today's Gym Visits",
                       value: numFmt.format(metrics.todayVisits),
-                      caption: 'Validated entries',
+                      caption: 'Verified entries',
                       icon: Icons.qr_code_scanner,
                       highlighted: true,
                     ),
@@ -271,7 +338,6 @@ class LiveOpsDashboardView extends ConsumerWidget {
                       ),
                       caption: 'Paid net of refunds',
                       icon: Icons.payments_outlined,
-                      highlighted: metrics.windowRevenueMinor > 0,
                     ),
                     RitmaMetricTile(
                       label: 'Expiring in 7d',
@@ -285,26 +351,34 @@ class LiveOpsDashboardView extends ConsumerWidget {
                     builder: (context, constraints) {
                       final scaleLarge =
                           MediaQuery.textScalerOf(context).scale(14) > 16;
-                      final cols = scaleLarge
-                          ? (constraints.maxWidth >= 820 ? 3 : 2)
-                          : constraints.maxWidth >= 1020
+                      final width = constraints.maxWidth;
+                      const gap = 12.0;
+                      final cols = width < 300 || (scaleLarge && width < 420)
+                          ? 1
+                          : width >= (scaleLarge ? 1160 : 930)
                           ? 5
-                          : constraints.maxWidth >= 660
+                          : width >= 610
                           ? 3
                           : 2;
-                      const gap = RitmaSpacing.sm;
-                      final tileWidth =
-                          (constraints.maxWidth - (cols - 1) * gap) / cols;
-
-                      return Wrap(
-                        spacing: gap,
-                        runSpacing: gap,
-                        children: tiles
-                            .map(
-                              (tile) => SizedBox(width: tileWidth, child: tile),
-                            )
-                            .toList(),
-                      );
+                      final rows = <Widget>[];
+                      for (int i = 0; i < tiles.length; i += cols) {
+                        if (i > 0) rows.add(const SizedBox(height: gap));
+                        rows.add(
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final (n, tile)
+                                    in tiles.skip(i).take(cols).indexed) ...[
+                                  if (n > 0) const SizedBox(width: gap),
+                                  Expanded(child: tile),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+                      return Column(children: rows);
                     },
                   );
                 },
@@ -374,7 +448,7 @@ class _RecentCheckInsPanel extends StatelessWidget {
       children: [
         RitmaSectionHeader(
           title: 'Recent Check-Ins',
-          subtitle: 'Latest facility entries in the active scope',
+          subtitle: 'Latest entries at reception',
           trailing: onOpenCheckIn != null
               ? TextButton(
                   onPressed: onOpenCheckIn,
@@ -466,7 +540,7 @@ class _UpcomingClassesPanel extends StatelessWidget {
       children: [
         RitmaSectionHeader(
           title: 'Upcoming Classes',
-          subtitle: 'Live roster utilization & capacity',
+          subtitle: 'Bookings and available seats',
           trailing: TextButton(
             onPressed: onOpenSchedule,
             child: const Text('All Sessions'),
@@ -507,45 +581,68 @@ class _UpcomingClassesPanel extends StatelessWidget {
                   child: Card(
                     child: Padding(
                       padding: const EdgeInsets.all(RitmaSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  session.title,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                          if (MediaQuery.sizeOf(context).width >= 480) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.asset(
+                                ClassArtwork.forTitle(session.title).photo,
+                                width: 70,
+                                height: 70,
+                                fit: BoxFit.cover,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        session.title,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: RitmaSpacing.xs),
+                                    RitmaStatusPill(
+                                      label: session.isFull
+                                          ? 'FULL (${session.confirmedCount}/${session.capacity})'
+                                          : '${session.confirmedCount}/${session.capacity}',
+                                      tone: session.isFull
+                                          ? RitmaPillTone.warning
+                                          : RitmaPillTone.success,
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              const SizedBox(width: RitmaSpacing.xs),
-                              RitmaStatusPill(
-                                label: session.isFull
-                                    ? 'FULL (${session.confirmedCount}/${session.capacity})'
-                                    : '${session.confirmedCount}/${session.capacity}',
-                                tone: session.isFull
-                                    ? RitmaPillTone.warning
-                                    : RitmaPillTone.success,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: RitmaSpacing.xxs),
-                          Text(
-                            '${fmt.format(session.startsAt.toLocal())}'
-                            '${session.instructorDisplayName.isNotEmpty ? ' • ${session.instructorDisplayName}' : ''}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: RitmaSpacing.xs),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(RitmaRadius.sm),
-                            child: LinearProgressIndicator(
-                              value: ratio,
-                              minHeight: 6,
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .surface,
+                                const SizedBox(height: RitmaSpacing.xxs),
+                                Text(
+                                  '${fmt.format(session.startsAt.toLocal())}'
+                                  '${session.instructorDisplayName.isNotEmpty ? ' • ${session.instructorDisplayName}' : ''}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: RitmaSpacing.xs),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    RitmaRadius.sm,
+                                  ),
+                                  child: LinearProgressIndicator(
+                                    value: ratio,
+                                    minHeight: 6,
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .surface,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

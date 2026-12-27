@@ -154,7 +154,20 @@ abstract final class RitmaTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colorScheme.surfaceContainerHighest,
-        indicatorColor: colorScheme.primaryContainer,
+        indicatorColor: RitmaColors.electricLime,
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: 'Manrope',
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800
+                : FontWeight.w600,
+            color: states.contains(WidgetState.selected)
+                ? colorScheme.onSurface
+                : colorScheme.onSurfaceVariant,
+          ),
+        ),
         surfaceTintColor: Colors.transparent,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       ),
@@ -200,6 +213,67 @@ class RitmaDensityScope extends StatelessWidget {
         ? RitmaTheme.dark(density: density)
         : RitmaTheme.light(density: density);
 
-    return Theme(data: themed, child: child);
+    final colors = themed.colorScheme;
+    final accent = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.disabled)) return null;
+      return states.contains(WidgetState.selected)
+          ? RitmaColors.electricLime
+          : colors.surfaceContainerHighest;
+    });
+    final ink = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.disabled)) return null;
+      return states.contains(WidgetState.selected)
+          ? RitmaColors.obsidian
+          : colors.onSurface;
+    });
+    return Theme(
+      data: themed.copyWith(
+        filledButtonTheme: FilledButtonThemeData(
+          style: themed.filledButtonTheme.style?.copyWith(
+            shape: const WidgetStatePropertyAll(StadiumBorder()),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: themed.outlinedButtonTheme.style?.copyWith(
+            shape: const WidgetStatePropertyAll(StadiumBorder()),
+          ),
+        ),
+        segmentedButtonTheme: SegmentedButtonThemeData(
+          style: ButtonStyle(
+            backgroundColor: accent,
+            foregroundColor: ink,
+            iconColor: ink,
+            side: WidgetStatePropertyAll(BorderSide(color: colors.outline)),
+            textStyle: WidgetStatePropertyAll(themed.textTheme.labelLarge),
+          ),
+        ),
+        chipTheme: themed.chipTheme.copyWith(
+          backgroundColor: colors.surfaceContainerHighest,
+          selectedColor: colors.primaryContainer,
+          labelStyle: themed.textTheme.labelMedium!.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
+          checkmarkColor: colors.onPrimaryContainer,
+          shape: const StadiumBorder(),
+          side: BorderSide(color: colors.outline),
+        ),
+        cardTheme: themed.cardTheme.copyWith(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: colors.outline),
+          ),
+        ),
+        listTileTheme: ListTileThemeData(
+          iconColor: colors.onSurfaceVariant,
+          titleTextStyle: themed.textTheme.titleSmall,
+          subtitleTextStyle: themed.textTheme.bodySmall,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ),
+      child: child,
+    );
   }
 }

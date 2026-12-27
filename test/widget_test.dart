@@ -124,6 +124,77 @@ void main() {
   );
 
   testWidgets(
+    'Club navigation keeps filters and switches role across layouts',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1366, 768);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appEnvProvider.overrideWithValue(demoEnv)],
+          child: const RitmaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> open(Finder button) async {
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await open(find.text('Try demo'));
+      await open(find.text('Club team'));
+      await open(find.text('Organization Owner'));
+      await open(find.text('30 Days'));
+      expect(find.text('Net Revenue (30d)'), findsOneWidget);
+      await open(find.text('Check-In'));
+      expect(find.text('Front-Desk Facility Check-In'), findsOneWidget);
+      await open(find.text('Schedule'));
+      expect(find.text('Schedules & Live Roster'), findsOneWidget);
+      await open(find.text('Members').first);
+      expect(find.text('Member Directory'), findsOneWidget);
+      await open(find.byTooltip('Switch to light theme'));
+      tester.view.physicalSize = const Size(740, 820);
+      await tester.pumpAndSettle();
+      await open(find.byTooltip('Settings'));
+      expect(find.text('Identity & Contact'), findsOneWidget);
+      tester.view.physicalSize = const Size(360, 780);
+      await tester.pumpAndSettle();
+      await open(find.text('Dashboard'));
+      expect(find.text('Net Revenue (30d)'), findsOneWidget);
+      await open(find.text('Members').last);
+      final search = find.byType(TextField);
+      await tester.showKeyboard(search);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 324);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(search.hitTestable(), findsOneWidget);
+      tester.view.resetViewInsets();
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      expect(find.text('Payments').hitTestable(), findsOneWidget);
+      await open(find.text('Payments'));
+      expect(find.text('Payments Ledger'), findsOneWidget);
+      await open(find.text('Packages'));
+      expect(
+        find.text('Commercial Packages & Entitlement Rules'),
+        findsOneWidget,
+      );
+      await open(find.byTooltip('Switch Workspace'));
+      expect(find.text('Member Passes'), findsOneWidget);
+      await open(find.text('Fitness Member'));
+      expect(find.text('Digital Access Pass'), findsOneWidget);
+      await open(find.text('Schedule'));
+      expect(find.text('Class Schedule'), findsOneWidget);
+      await open(find.text('Bookings'));
+      expect(find.text('My Bookings'), findsOneWidget);
+      await open(find.text('Profile'));
+      expect(find.text('Identity & Contact'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Tour on a phone opens both views and keeps the member route available',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));

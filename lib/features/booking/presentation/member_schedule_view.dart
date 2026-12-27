@@ -94,6 +94,7 @@ class _MemberScheduleBrowseViewState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: 'Class Schedule',
                 subtitle: 'Reserve studio classes and track live capacity',
                 trailing: IconButton(
@@ -161,14 +162,7 @@ class _MemberScheduleBrowseViewState
                                     .toDouble()
                               : 0.0;
 
-                          final reformer = RegExp(
-                            'pilates|reformer',
-                            caseSensitive: false,
-                          ).hasMatch(session.title);
-                          final strength = RegExp(
-                            'barbell|strength|weightlifting|conditioning|hiit',
-                            caseSensitive: false,
-                          ).hasMatch(session.title);
+                          final artwork = ClassArtwork.forTitle(session.title);
                           return SizedBox(
                             width: cardWidth,
                             child: Card(
@@ -177,17 +171,11 @@ class _MemberScheduleBrowseViewState
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Ink.image(
-                                    image: AssetImage(
-                                      reformer
-                                          ? ClubImages.studio
-                                          : strength
-                                          ? ClubImages.gym
-                                          : ClubImages.training,
-                                    ),
+                                    image: AssetImage(artwork.photo),
                                     fit: BoxFit.cover,
                                     alignment: const Alignment(0, -.55),
                                     height: 148,
-                                    child: !(reformer || strength)
+                                    child: artwork == ClassArtwork.training
                                         ? null
                                         : Align(
                                             alignment: Alignment.bottomRight,
@@ -204,7 +192,9 @@ class _MemberScheduleBrowseViewState
                                                 ),
                                                 onPressed: () => showSpaceView(
                                                   context,
-                                                  studio: reformer,
+                                                  studio:
+                                                      artwork ==
+                                                      ClassArtwork.studio,
                                                 ),
                                                 icon: const Icon(
                                                   Icons.open_in_full,

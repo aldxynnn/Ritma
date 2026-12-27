@@ -47,6 +47,7 @@ class PaymentsLedgerView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RitmaSectionHeader(
+                page: true,
                 title: forMemberOnly ? 'My Payment History' : 'Payments Ledger',
                 subtitle: forMemberOnly
                     ? 'Recorded package and membership transactions'
